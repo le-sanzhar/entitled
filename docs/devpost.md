@@ -1,0 +1,65 @@
+# Entitled — Devpost draft
+
+**Tagline:** Paid, should have, has access: Entitled finds the gap and helps support fix it in Jira.
+
+**Category:** Apps for Business Teams. **Bonus:** Rovo agent.
+
+## Inspiration
+
+"I paid but I still don't have access" is one of the most common support tickets for any subscription or course business. To answer it, an agent opens the payment system, the price list and the product's admin panel, and compares them by hand. The opposite problem is quieter and costs more: refunds and ended subscriptions that still have access, plans upgraded by mistake. Nobody files a ticket for those, so the revenue is lost.
+
+## What it does
+
+Entitled compares three sources: what the customer **paid** (payments, refunds, subscription periods), what they **should have** (a catalog: which product gives which plan or course, until when), and what they **have** (access records in the customer's service). It finds mismatches in both directions:
+
+- **Paid, not received**: paid but never granted, wrong (lower) plan, course not enrolled, renewal not applied, paid from a different email.
+- **Received, not paid**: refunded or ended but still active, a higher plan than paid for, access with no payment at all. Entitled shows the monthly revenue that is not collected.
+
+In Jira:
+
+- **Issue panel.** Entitled finds the customer email in the ticket and shows Paid / Should have / Has access side by side, the mismatch, the reason, the evidence and a one-click fix with a confirmation.
+- **Global page.** All mismatches, filters by direction, revenue not collected, a full check, and an activity log: who fixed what, when, based on which payment.
+- **Rovo agent "Entitled Assistant".** Explains a customer's access status or lists mismatches, using only the engine's results. It never changes access itself: the fix is always a human decision in the panel.
+- **Demo mode.** One click loads fictional payments, a catalog and a demo LMS, and the real engine runs on them. Agents can look up any email, fix things and watch the results change.
+
+## How we built it
+
+- **Forge** with UI Kit (issue panel and global page), a single resolver, Forge KVS storage, and `rovo:agent` with two read-only actions.
+- **A deterministic reconciliation engine** in pure TypeScript with no Forge, no I/O and no AI. It takes payments, catalog, accounts, grants and the current time, and returns mismatches with stable ids, reasons, evidence and recommended actions. Rules: the best plan and latest end date win; a grace period; email matching ignores case.
+- **Safe fixes.** A fix runs only after a person confirms it. The engine runs again on fresh data first. Before granting, the payment must belong to the account. The fix is idempotent (double clicks do nothing twice) and logged with the person's Atlassian account.
+- **A payment from another email is never auto-fixed.** A person confirms that the payment belongs to the ticket's customer; the link is logged; then the normal grant is offered.
+- **An adapter boundary** for the customer's service: grant, revoke, change plan, extend. The demo LMS is one adapter; a real LMS or SaaS admin API would be another.
+- 33 unit tests (vitest) cover every scenario, the edge cases and the fix rules.
+
+## Challenges we ran into
+
+- Mixing stateful UI Kit components inside table cells caused React hook-order errors after a fix. We moved to one confirmation dialog per page and kept table cells stateless.
+- Rovo is available only on sites where it is enabled, so we tested the agent on a Rovo-enabled developer site.
+- We checked Customer Service Management's Entitlements API from Forge. It works, but its entitlement means "a product a customer gets support for", without plan tiers or end dates. So Entitled keeps its own catalog.
+
+## Accomplishments that we're proud of
+
+- The same engine powers the panel, the global page and the Rovo agent, so all three give the same answer.
+- Both directions of the problem in one place: support sees unhappy customers, finance sees revenue not collected.
+- AI explains, people decide, and every change is logged.
+
+## What we learned
+
+- Forge UI Kit is fast for clean, native-looking Jira UI, with some rules for state inside tables.
+- A pure engine with stable ids makes idempotent fixes and an audit trail simple.
+
+## What's next for Entitled
+
+- A Stripe test-mode connector through Forge web triggers, with signature checks and handling of duplicate and out-of-order events.
+- Adapters for real LMS and SaaS admin APIs.
+- Scheduled checks and a weekly digest for finance.
+
+## Built with
+
+Atlassian Forge, Jira, Jira Service Management, Rovo, UI Kit, Forge KVS, TypeScript, React, Vitest.
+
+## Links
+
+- Install link: _to add_
+- Video: _to add_
+- Code: _to add if the repository is made public_
