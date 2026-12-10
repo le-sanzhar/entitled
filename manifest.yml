@@ -14,17 +14,62 @@ modules:
       render: native
       title: Issue panel
       icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+  # TEMPORARY (stage 2 spike): Rovo agent + one read-only action.
+  rovo:agent:
+    - key: entitled-assistant
+      name: Entitled Assistant
+      description: Explains mismatches between what a customer paid for and what access they received.
+      prompt: |
+        You are Entitled Assistant for support agents.
+        When asked about a customer's or ticket's access status, call the get-access-status action.
+        Explain the result in plain English: what was paid, what the customer should have, what was granted,
+        the mismatch and the recommended action. You never change anything yourself: tell the agent
+        to confirm the fix in the Entitled panel on the ticket.
+      conversationStarters:
+        - What is the access status for this ticket?
+      actions:
+        - get-access-status
+  action:
+    - key: get-access-status
+      name: Get access status
+      function: rovo-get-access-status
+      actionVerb: GET
+      description: |
+        Returns what the customer paid for, what access they should have, what access was granted,
+        and any mismatch found by the Entitled reconciliation engine for a Jira ticket.
+      inputs:
+        issueKey:
+          title: Jira ticket key
+          type: string
+          required: false
+          description: The Jira ticket key, for example CS-1. Optional when the chat is opened from a ticket.
   function:
     - key: resolver
       handler: jira-global-page.handler
     - key: resolver-2
       handler: jira-issue-panel.handler
+    - key: rovo-get-access-status
+      handler: rovo.getAccessStatus
 resources:
   - key: main-ui-kit
     path: src/frontend/main-ui-kit
     entry:
       entry: jira-global-page.jsx
       entry-2: jira-issue-panel.jsx
+permissions:
+  scopes:
+    # read the ticket reporter
+    - read:jira-work
+    # TEMPORARY (stage 2 spike): Customer Service Management API
+    - read:product:jira-service-management
+    - write:product:jira-service-management
+    - delete:product:jira-service-management
+    - read:customer:jira-service-management
+    - write:customer:jira-service-management
+    - delete:customer:jira-service-management
+    - read:customer.profile:jira-service-management
+    - read:customer:entitlement:jira-service-management
+    - write:customer:entitlement:jira-service-management
 app:
   runtime:
     name: nodejs24.x
