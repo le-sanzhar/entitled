@@ -29,7 +29,12 @@
 - В admin.atlassian.com раздел «ИИ и Rovo → Доступ» показывает, что Rovo разрешён для всех приложений. Раздел «Агенты» показывает «Агентов нет».
 - Вероятная причина: бесплатный бандл разработчика (лицензии Standard, free) не включает Rovo.
 
-**Чем заменяем:** демо-сайт Forge, команда `forge site provision`. По документации на нём «enterprise editions of Jira, Confluence, Jira Service Management, and Rovo». Сайт живёт 90 дней, один на разработчика. Его нужно создать и проверить агента там. Ссылка: https://developer.atlassian.com/platform/forge/provision-a-demo-development-site/
+**Чем заменяем: демо-сайт Forge. Проверено, работает.**
+- Создан командой `forge site provision`: `https://one-atlas-nrfz.atlassian.net`, активен до 10.03.2027. Это enterprise-версии Jira, JSM и Rovo с тестовыми данными. Документация: https://developer.atlassian.com/platform/forge/provision-a-demo-development-site/
+- Приложение поставлено командой `forge install --demo-site`.
+- Заявка `CLSD-1` → Open Rovo Chat → «Сменить агента» → **Entitled Assistant** есть в списке. Задал вопрос, агент вызвал наше действие `get-access-status` и пересказал его данные: оплачено, положено, выдано, тип расхождения, «confirm the fix in the Entitled panel».
+- В `forge logs` видно, что ключ заявки приходит из контекста, а не из текста, который распознала модель: `"context":{"jira":{"issueKey":"CLSD-1", ...}}`.
+- Демо и видео делаем на демо-сайте: на обычном dev-сайте нет Rovo.
 
 ## C. Установка по ссылке: путь понятен
 
