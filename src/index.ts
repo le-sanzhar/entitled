@@ -74,6 +74,9 @@ resolver.define('getIssueCustomer', async ({ context }) => {
 resolver.define('applyFix', async ({ payload, context }) =>
   service().applyFix(String(payload.mismatchId), String(context.accountId ?? ''), payload.confirmed === true));
 
+resolver.define('linkIdentity', async ({ payload, context }) =>
+  service().linkIdentity(String(payload.mismatchId), String(payload.accountId), String(context.accountId ?? ''), payload.confirmed === true));
+
 resolver.define('loadDemo', async () => {
   const s = service();
   await s.loadDemo();

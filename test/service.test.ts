@@ -100,6 +100,19 @@ describe('fixes', () => {
     expect(await svc.audit()).toEqual([]);
   });
 
+  it('links a verified payer email to an account, then allows the grant', async () => {
+    const m = await find('IDENTITY_MISMATCH');
+    const jordan = (await adapter.listAccounts()).find((a) => a.email === 'jordan.lee@example.com')!;
+    expect(await svc.linkIdentity(m.id, jordan.id, 'user-1', false)).toMatchObject({ status: 'refused' });
+    expect(await svc.linkIdentity(m.id, 'acct_unknown', 'user-1', true)).toMatchObject({ status: 'refused' });
+    expect((await svc.linkIdentity(m.id, jordan.id, 'user-1', true)).status).toBe('applied');
+    const v = await svc.customer('jordan.lee@example.com');
+    expect(v.mismatches.map((x) => x.reason)).toEqual(['NOT_GRANTED']);
+    expect((await svc.applyFix(v.mismatches[0].id, 'user-1', true)).status).toBe('applied');
+    expect((await svc.customer('jordan.lee@example.com')).granted).toMatchObject([{ resource: 'platform', tier: 'premium' }]);
+    expect((await svc.audit()).map((e) => e.action.type)).toEqual(['GRANT', 'LINK_IDENTITY']);
+  });
+
   it('revokes access after a refund', async () => {
     const m = await find('REFUNDED');
     expect((await svc.applyFix(m.id, 'user-1', true)).status).toBe('applied');

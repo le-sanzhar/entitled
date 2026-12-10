@@ -40,6 +40,13 @@ export function reconcile(input: EngineInput): EngineResult {
 
   const itemBySku = new Map(catalog.items.map((i) => [i.sku, i]));
   const accountByEmail = new Map(input.accounts.map((a) => [normEmail(a.email), a]));
+  const accountById = new Map(input.accounts.map((a) => [a.id, a]));
+  /** Account for a payer email: same email, or a link a person confirmed. */
+  const accountForPayer = (email: string) => {
+    const e = normEmail(email);
+    const linked = input.identityLinks?.[e];
+    return accountByEmail.get(e) ?? (linked ? accountById.get(linked) : undefined);
+  };
 
   const rank = (resource: string, tier?: Tier) => {
     const order = catalog.tierOrder[resource];
@@ -77,7 +84,7 @@ export function reconcile(input: EngineInput): EngineResult {
   for (const payment of input.payments) {
     const item = itemBySku.get(payment.sku);
     if (!item) continue; // not something the catalog knows how to entitle
-    const account = accountByEmail.get(normEmail(payment.payerEmail));
+    const account = accountForPayer(payment.payerEmail);
     if (account) {
       const list = paymentsByAccount.get(account.id) ?? [];
       list.push({ payment, item });
@@ -306,13 +313,26 @@ export function expectedForEmail(input: EngineInput, email: string): ExpectedEnt
   };
   const isActive = (p: Payment, item: CatalogItem) => p.status === 'paid'
     && (item.kind === 'one_time' || !p.periodEnd || ms(p.periodEnd) + graceMs >= now);
-  const target = normEmail(email);
+  const emails = payerEmailsFor(input, email);
   const paid: Paid[] = input.payments
-    .filter((p) => normEmail(p.payerEmail) === target && itemBySku.has(p.sku))
+    .filter((p) => emails.has(normEmail(p.payerEmail)) && itemBySku.has(p.sku))
     .map((p) => ({ payment: p, item: itemBySku.get(p.sku)! }));
   return [...buildExpected(paid, rank, isActive).expected.values()]
     .sort((a, b) => a.resource.localeCompare(b.resource))
     .map((e) => ({ resource: e.resource, tier: e.tier, expiresAt: e.expiresAt, sku: e.item.sku, productName: e.item.name, paymentId: e.payment.id }));
+}
+
+/** The account email plus every payer email a person linked to that account. */
+export function payerEmailsFor(input: Pick<EngineInput, 'accounts' | 'identityLinks'>, email: string): Set<string> {
+  const target = normEmail(email);
+  const emails = new Set([target]);
+  const account = input.accounts.find((a) => normEmail(a.email) === target);
+  if (account) {
+    for (const [payer, accountId] of Object.entries(input.identityLinks ?? {})) {
+      if (accountId === account.id) emails.add(normEmail(payer));
+    }
+  }
+  return emails;
 }
 
 export { normEmail };

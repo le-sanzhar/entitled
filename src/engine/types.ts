@@ -78,6 +78,11 @@ export interface EngineInput {
   now: IsoDate;
   /** Days after a subscription period ends before access counts as unpaid. Default 0. */
   graceDays?: number;
+  /**
+   * Payer emails a person has confirmed as belonging to an account (scenario 5 after review).
+   * Keys are lower-case payer emails, values are account ids.
+   */
+  identityLinks?: Record<string, string>;
 }
 
 export type Direction = 'under' | 'over';
@@ -93,7 +98,7 @@ export type Reason =
   | 'EXPIRY_NOT_EXTENDED' // 7. renewed, access end date not moved
   | 'NO_PAYMENT'; // access with no payment at all
 
-export type ActionType = 'GRANT' | 'REVOKE' | 'CHANGE_TIER' | 'EXTEND' | 'MANUAL_REVIEW';
+export type ActionType = 'GRANT' | 'REVOKE' | 'CHANGE_TIER' | 'EXTEND' | 'MANUAL_REVIEW' | 'LINK_IDENTITY';
 
 export interface RecommendedAction {
   type: ActionType;

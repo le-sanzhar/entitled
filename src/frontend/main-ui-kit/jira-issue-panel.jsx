@@ -44,7 +44,8 @@ const App = () => {
 
   const onFixed = (r) => {
     setFixing(null);
-    setNotice(r.status === 'already_resolved' ? 'Already fixed.' : `Done: ${r.entry.actionLabel}. ${r.entry.outcome}`);
+    setNotice(r.status === 'already_resolved' ? 'Already fixed.' : `Done: ${r.entry.actionLabel}. ${r.entry.outcome}`
+      + (r.entry.action.type === 'LINK_IDENTITY' ? ' Review the next step below.' : ''));
     refresh();
   };
 
@@ -100,7 +101,10 @@ const App = () => {
               <Heading size="small">
                 {v.mismatches.length === 1 ? '1 problem found' : `${v.mismatches.length} problems found`}
               </Heading>
-              {v.mismatches.map((m) => <MismatchCard key={m.id} m={m} onOpen={setFixing} />)}
+              {v.mismatches.map((m) => (
+                <MismatchCard key={m.id} m={m} onOpen={setFixing}
+                  linkAccount={v.account && m.email !== v.email ? v.account : undefined} />
+              ))}
             </Stack>
           )}
 

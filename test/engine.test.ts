@@ -111,6 +111,26 @@ describe('scenario 5: paid from another email', () => {
   });
 });
 
+describe('scenario 5 after a person verified the identity', () => {
+  it('treats a linked payer email as the account and recommends a normal GRANT', () => {
+    const r = reconcile(input({
+      payments: [pay({ id: 'pay-1', sku: 'plan-premium-monthly', payerEmail: 'Alex.Personal@example.net', periodEnd: '2027-01-01T00:00:00Z' })],
+      identityLinks: { 'alex.personal@example.net': 'acc-alex' },
+    }));
+    expect(r.mismatches).toHaveLength(1);
+    expect(r.mismatches[0]).toMatchObject({ reason: 'NOT_GRANTED', accountId: 'acc-alex' });
+    expect(r.mismatches[0].action).toMatchObject({ type: 'GRANT', autoFixable: true });
+  });
+
+  it('ignores links to accounts that do not exist', () => {
+    const r = reconcile(input({
+      payments: [pay({ id: 'pay-1', sku: 'plan-premium-monthly', payerEmail: 'x@example.net', periodEnd: '2027-01-01T00:00:00Z' })],
+      identityLinks: { 'x@example.net': 'acc-missing' },
+    }));
+    expect(r.mismatches[0].reason).toBe('IDENTITY_MISMATCH');
+  });
+});
+
 describe('scenario 6: course bought, enrollment missing', () => {
   it('reports ENROLLMENT_MISSING with a lifetime GRANT', () => {
     const r = reconcile(input({ payments: [pay({ id: 'pay-1', sku: 'course-typescript', amount: 4900 })] }));

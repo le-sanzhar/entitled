@@ -92,8 +92,22 @@ export function evidenceText(m) {
   ].join(', ') || 'no records';
 }
 
-/** Stateless: a button that asks the page to open the fix dialog, or a "manual review" label. */
-export function fixControl(m, onOpen, spacing) {
+/**
+ * Stateless: a button that asks the page to open the fix dialog, or a "manual review" label.
+ * For a payment from another email, `linkAccount` (the ticket's customer) offers a confirmed link instead.
+ */
+export function fixControl(m, onOpen, spacing, linkAccount) {
+  if (m.reason === 'IDENTITY_MISMATCH' && linkAccount) {
+    return (
+      <Inline space="space.100" alignBlock="center" shouldWrap>
+        <Lozenge appearance="inprogress">Needs manual review</Lozenge>
+        <Button appearance="default" spacing={spacing}
+          onClick={() => onOpen({ ...m, link: linkAccount, actionLabel: `Link ${m.email} to ${linkAccount.email}` })}>
+          Payment is from {linkAccount.email}
+        </Button>
+      </Inline>
+    );
+  }
   if (!m.action.autoFixable) return <Lozenge appearance="inprogress">Needs manual review</Lozenge>;
   return (
     <Button appearance={m.direction === 'under' ? 'primary' : 'warning'} spacing={spacing} onClick={() => onOpen(m)}>
@@ -111,7 +125,9 @@ export function FixDialog({ mismatch, onClose, onDone }) {
     setBusy(true);
     setError(null);
     try {
-      const r = await invoke('applyFix', { mismatchId: mismatch.id, confirmed: true });
+      const r = mismatch.link
+        ? await invoke('linkIdentity', { mismatchId: mismatch.id, accountId: mismatch.link.id, confirmed: true })
+        : await invoke('applyFix', { mismatchId: mismatch.id, confirmed: true });
       if (r.status === 'refused') {
         setError(r.message);
         setBusy(false);
@@ -137,6 +153,14 @@ export function FixDialog({ mismatch, onClose, onDone }) {
               <Text weight="bold">Customer: {mismatch.email}</Text>
               <Text>{mismatch.summary}</Text>
               <Text>Based on: {evidenceText(mismatch)}</Text>
+              {mismatch.link && (
+                <SectionMessage appearance="warning" title="Check the identity first">
+                  <Text>
+                    Confirm only if you verified that {mismatch.link.email} made this payment, for example from the receipt.
+                    Payments from {mismatch.email} will then count for this account. Access is not changed yet: you confirm the grant next.
+                  </Text>
+                </SectionMessage>
+              )}
               <Text>This change is saved in the activity log with your name.</Text>
               {error && <SectionMessage appearance="error"><Text>{error}</Text></SectionMessage>}
             </Stack>
@@ -144,7 +168,7 @@ export function FixDialog({ mismatch, onClose, onDone }) {
           <ModalFooter>
             <Button appearance="subtle" onClick={onClose} isDisabled={busy}>Cancel</Button>
             <Button appearance="primary" onClick={confirm} isDisabled={busy}>
-              {busy ? 'ApplyingвЂ¦' : 'Confirm'}
+              {busy ? 'Applying...' : 'Confirm'}
             </Button>
           </ModalFooter>
         </Modal>
@@ -153,7 +177,7 @@ export function FixDialog({ mismatch, onClose, onDone }) {
   );
 }
 
-export function MismatchCard({ m, onOpen }) {
+export function MismatchCard({ m, onOpen, linkAccount }) {
   return (
     <Box xcss={cardStyle}>
       <Stack space="space.100">
@@ -164,7 +188,7 @@ export function MismatchCard({ m, onOpen }) {
         <Text>{m.summary}</Text>
         {impactText(m) && <Text>Impact: {impactText(m)}</Text>}
         <Text>Compared: {evidenceText(m)}, catalog {m.evidence.skus.join(', ')}</Text>
-        <Inline>{fixControl(m, onOpen)}</Inline>
+        <Inline>{fixControl(m, onOpen, undefined, linkAccount)}</Inline>
       </Stack>
     </Box>
   );

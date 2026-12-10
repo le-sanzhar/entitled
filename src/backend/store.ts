@@ -32,4 +32,5 @@ export const KEYS = {
   fixes: 'entitled:fixes',
   audit: 'entitled:audit',
   meta: 'entitled:meta',
+  identityLinks: 'entitled:identity-links',
 } as const;
