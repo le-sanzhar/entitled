@@ -1,9 +1,20 @@
 {
+  "name": "entitled",
+  "private": true,
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json"
+  },
   "dependencies": {
     "@forge/api": "^8.6.0",
     "@forge/bridge": "^7.0.0",
     "@forge/react": "^12.0.0",
     "@forge/resolver": "^2.0.0",
     "react": "^18.2.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
   }
 }
