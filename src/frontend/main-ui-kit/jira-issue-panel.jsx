@@ -5,10 +5,10 @@ import ForgeReconciler, {
   Box, Button, Heading, Inline, Lozenge, SectionMessage, Spinner, Stack, Text, Textfield, User,
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
-import { FixDialog, MismatchCard, accessLabel, cardStyle, day, money, time } from './shared';
+import { FixDialog, MismatchCard, accessLabel, columnStyle, day, money, time } from './shared';
 
 const Column = ({ title, children }) => (
-  <Box xcss={cardStyle}>
+  <Box xcss={columnStyle}>
     <Stack space="space.100">
       <Heading size="xsmall">{title}</Heading>
       {children}
@@ -104,7 +104,7 @@ const App = () => {
             </Stack>
           )}
 
-          <Inline space="space.150" grow="fill" shouldWrap>
+          <Inline space="space.150" shouldWrap>
             <Column title="Paid">
               {v.paid.length === 0 && <Text>No payments from this email.</Text>}
               {v.paid.map((p) => (

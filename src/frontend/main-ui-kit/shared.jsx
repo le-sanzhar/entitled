@@ -16,6 +16,17 @@ export const cardStyle = xcss({
   padding: 'space.150',
 });
 
+export const columnStyle = xcss({
+  borderColor: 'color.border',
+  borderWidth: 'border.width',
+  borderStyle: 'solid',
+  borderRadius: 'border.radius',
+  padding: 'space.150',
+  flexGrow: 1,
+  flexBasis: '0',
+  minWidth: '200px',
+});
+
 export const statStyle = xcss({
   borderColor: 'color.border',
   borderWidth: 'border.width',
@@ -133,7 +144,7 @@ export function FixDialog({ mismatch, onClose, onDone }) {
           <ModalFooter>
             <Button appearance="subtle" onClick={onClose} isDisabled={busy}>Cancel</Button>
             <Button appearance="primary" onClick={confirm} isDisabled={busy}>
-              {busy ? 'Applying…' : 'Confirm'}
+              {busy ? 'ApplyingвЂ¦' : 'Confirm'}
             </Button>
           </ModalFooter>
         </Modal>
