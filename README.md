@@ -133,3 +133,8 @@ What we checked before building (`docs/stage2-risks.md`):
 ## Install
 
 Install link: _added at submission_.
+
+## Privacy and support
+
+- Privacy policy: [docs/privacy.md](docs/privacy.md)
+- Questions and bug reports: [GitHub Issues](https://github.com/le-sanzhar/entitled/issues)
