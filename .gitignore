@@ -1,0 +1,11 @@
+node_modules/
+.idea/
+
+/.forge/
+
+# secrets
+.env
+.env.*
+*.pem
+*.key
+
