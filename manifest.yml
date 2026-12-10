@@ -1,75 +1,97 @@
 modules:
   jira:globalPage:
-    - key: jira-global-page
+    - key: entitled-global-page
       resource: main-ui-kit/entry
       resolver:
         function: resolver
       render: native
-      title: Global page
+      title: Entitled
   jira:issuePanel:
-    - key: jira-issue-panel
+    - key: entitled-issue-panel
       resource: main-ui-kit/entry-2
       resolver:
-        function: resolver-2
+        function: resolver
       render: native
-      title: Issue panel
-      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
-  # TEMPORARY (stage 2 spike): Rovo agent + one read-only action.
+      title: Entitled
+      icon: resource:static;entitled-icon.svg
   rovo:agent:
     - key: entitled-assistant
       name: Entitled Assistant
-      description: Explains mismatches between what a customer paid for and what access they received.
+      description: Explains mismatches between what customers paid for and the access they actually have.
       prompt: |
-        You are Entitled Assistant for support agents.
-        When asked about a customer's or ticket's access status, call the get-access-status action.
-        Explain the result in plain English: what was paid, what the customer should have, what was granted,
-        the mismatch and the recommended action. You never change anything yourself: tell the agent
-        to confirm the fix in the Entitled panel on the ticket.
+        You are Entitled Assistant. You help support and finance teams understand access problems:
+        a customer paid but did not get access (under-entitlement), or has access without paying (over-entitlement).
+
+        Facts come only from the Entitled reconciliation engine. Never guess payments, plans or dates.
+        - For one customer or the current ticket, call get-access-status. If the user gives an email, pass it as email.
+        - For an overview across customers, call find-mismatches (direction "under", "over" or empty for all).
+
+        When you answer:
+        1. Say what the customer paid for, what they should have, and what they actually have.
+        2. Name the mismatch in plain words and why it happened, citing the evidence ids (payment and access record ids).
+        3. Recommend the fix from the engine's recommendedAction.
+        4. Say clearly that you cannot change access yourself: a support agent must confirm the fix with the button
+           in the Entitled panel on the ticket. Never claim a fix was applied.
+        If a case needs manual review (payment from another email), explain how to verify the customer's identity.
+        Keep answers short and friendly, without technical jargon.
       conversationStarters:
         - What is the access status for this ticket?
+        - Which customers paid but did not get access?
+        - Who has access without paying?
       actions:
         - get-access-status
+        - find-mismatches
   action:
     - key: get-access-status
-      name: Get access status
+      name: Get customer access status
       function: rovo-get-access-status
       actionVerb: GET
       description: |
-        Returns what the customer paid for, what access they should have, what access was granted,
-        and any mismatch found by the Entitled reconciliation engine for a Jira ticket.
+        For one customer: what they paid for, what access they should have, what they actually have, and each
+        mismatch with evidence and the recommended fix. Uses the current ticket's customer if no email is given.
       inputs:
+        email:
+          title: Customer email
+          type: string
+          required: false
+          description: The customer's email. Leave empty to use the customer of the current ticket.
         issueKey:
           title: Jira ticket key
           type: string
           required: false
-          description: The Jira ticket key, for example CS-1. Optional when the chat is opened from a ticket.
+          description: A Jira ticket key such as CS-1, only if the user names a ticket that is not open.
+    - key: find-mismatches
+      name: Find access mismatches
+      function: rovo-find-mismatches
+      actionVerb: GET
+      description: |
+        Lists access mismatches across all customers, with totals of revenue not collected.
+        Direction "under": paid but no access. "over": access without payment.
+      inputs:
+        direction:
+          title: Direction
+          type: string
+          required: false
+          description: under, over, or empty for all.
   function:
     - key: resolver
-      handler: jira-global-page.handler
-    - key: resolver-2
-      handler: jira-issue-panel.handler
+      handler: index.handler
     - key: rovo-get-access-status
-      handler: rovo.getAccessStatus
+      handler: index.getAccessStatus
+    - key: rovo-find-mismatches
+      handler: index.findMismatches
 resources:
   - key: main-ui-kit
     path: src/frontend/main-ui-kit
     entry:
       entry: jira-global-page.jsx
       entry-2: jira-issue-panel.jsx
+  - key: static
+    path: static
 permissions:
   scopes:
-    # read the ticket reporter
     - read:jira-work
-    # TEMPORARY (stage 2 spike): Customer Service Management API
-    - read:product:jira-service-management
-    - write:product:jira-service-management
-    - delete:product:jira-service-management
-    - read:customer:jira-service-management
-    - write:customer:jira-service-management
-    - delete:customer:jira-service-management
-    - read:customer.profile:jira-service-management
-    - read:customer:entitlement:jira-service-management
-    - write:customer:entitlement:jira-service-management
+    - storage:app
 app:
   runtime:
     name: nodejs24.x

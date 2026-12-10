@@ -110,25 +110,7 @@ export function reconcile(input: EngineInput): EngineResult {
   const accounts = [...input.accounts].sort((a, b) => a.id.localeCompare(b.id));
   for (const account of accounts) {
     const paid = paymentsByAccount.get(account.id) ?? [];
-    const expected = new Map<string, Expected>();
-    const inactive = new Map<string, { payment: Payment; item: CatalogItem }[]>();
-
-    for (const { payment, item } of paid) {
-      for (const cg of item.grants) {
-        if (!isActive(payment, item)) {
-          const list = inactive.get(cg.resource) ?? [];
-          list.push({ payment, item });
-          inactive.set(cg.resource, list);
-          continue;
-        }
-        const end = item.kind === 'one_time' ? undefined : payment.periodEnd;
-        const cur = expected.get(cg.resource);
-        const better = !cur
-          || rank(cg.resource, cg.tier) > rank(cg.resource, cur.tier)
-          || (rank(cg.resource, cg.tier) === rank(cg.resource, cur.tier) && laterEnd(end, cur.expiresAt));
-        if (better) expected.set(cg.resource, { resource: cg.resource, tier: cg.tier, expiresAt: end, payment, item });
-      }
-    }
+    const { expected, inactive } = buildExpected(paid, rank, isActive);
 
     const grantsByResource = new Map<string, Grant>();
     for (const g of input.grants.filter((x) => x.accountId === account.id)) {
@@ -270,6 +252,70 @@ export function reconcile(input: EngineInput): EngineResult {
     return b.id.localeCompare(a.id); // deterministic tie-break
   }
 }
+
+type Paid = { payment: Payment; item: CatalogItem };
+
+/**
+ * From one customer's payments, work out what they should have right now
+ * (best tier and latest end date per resource) and which payments no longer count.
+ */
+function buildExpected(
+  paid: Paid[],
+  rank: (resource: string, tier?: Tier) => number,
+  isActive: (p: Payment, item: CatalogItem) => boolean,
+) {
+  const expected = new Map<string, Expected>();
+  const inactive = new Map<string, Paid[]>();
+  for (const { payment, item } of paid) {
+    for (const cg of item.grants) {
+      if (!isActive(payment, item)) {
+        const list = inactive.get(cg.resource) ?? [];
+        list.push({ payment, item });
+        inactive.set(cg.resource, list);
+        continue;
+      }
+      const end = item.kind === 'one_time' ? undefined : payment.periodEnd;
+      const cur = expected.get(cg.resource);
+      const better = !cur
+        || rank(cg.resource, cg.tier) > rank(cg.resource, cur.tier)
+        || (rank(cg.resource, cg.tier) === rank(cg.resource, cur.tier) && laterEnd(end, cur.expiresAt));
+      if (better) expected.set(cg.resource, { resource: cg.resource, tier: cg.tier, expiresAt: end, payment, item });
+    }
+  }
+  return { expected, inactive };
+}
+
+/** What a payer email should have right now, according to the catalog. */
+export interface ExpectedEntitlement {
+  resource: string;
+  tier?: Tier;
+  expiresAt?: string;
+  sku: string;
+  productName: string;
+  paymentId: string;
+}
+
+export function expectedForEmail(input: EngineInput, email: string): ExpectedEntitlement[] {
+  const now = ms(input.now);
+  const graceMs = (input.graceDays ?? 0) * DAY_MS;
+  const itemBySku = new Map(input.catalog.items.map((i) => [i.sku, i]));
+  const rank = (resource: string, tier?: Tier) => {
+    const order = input.catalog.tierOrder[resource];
+    if (!order || tier === undefined) return 0;
+    return Math.max(0, order.indexOf(tier));
+  };
+  const isActive = (p: Payment, item: CatalogItem) => p.status === 'paid'
+    && (item.kind === 'one_time' || !p.periodEnd || ms(p.periodEnd) + graceMs >= now);
+  const target = normEmail(email);
+  const paid: Paid[] = input.payments
+    .filter((p) => normEmail(p.payerEmail) === target && itemBySku.has(p.sku))
+    .map((p) => ({ payment: p, item: itemBySku.get(p.sku)! }));
+  return [...buildExpected(paid, rank, isActive).expected.values()]
+    .sort((a, b) => a.resource.localeCompare(b.resource))
+    .map((e) => ({ resource: e.resource, tier: e.tier, expiresAt: e.expiresAt, sku: e.item.sku, productName: e.item.name, paymentId: e.payment.id }));
+}
+
+export { normEmail };
 
 /** True when end date a is strictly later than b (undefined = lifetime = latest). */
 function laterEnd(a?: string, b?: string): boolean {
