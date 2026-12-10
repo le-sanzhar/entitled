@@ -24,7 +24,8 @@ Built for Codegeist 2026, category **Apps for Business Teams** (support and fina
 1. **Issue panel "Entitled"** on any Jira or JSM ticket. It finds the customer email in the ticket text or the reporter and shows Paid / Should have / Has access, every mismatch, and a confirm-to-fix button. "Change customer" looks up any other email.
 2. **Global page "Entitled"** (Apps menu). Lists all mismatches with filters (all / paid, not received / received, not paid), shows monthly revenue not collected, runs a full check, and keeps the activity log of every fix.
 3. **Demo mode**. "Load demo data" fills fictional payments, a catalog and a demo LMS so that every scenario fires. The real engine runs on this data: there are no prepared answers. "Reset demo data" clears everything.
-4. **Rovo agent "Entitled Assistant"**. Ask "What is the access status for this ticket?" or "Which customers have access they did not pay for?". The agent answers only from the engine's results and never changes access: fixes are made in the panel with a confirmation.
+4. **Who can change what.** Everyone who can open Entitled can see the results. Applying fixes is for Jira administrators. An administrator can switch on "Let support agents apply fixes" on the Entitled page. Loading or resetting data is always for administrators only. The server checks this on every change; hidden buttons are only a convenience.
+5. **Rovo agent "Entitled Assistant"**. Ask "What is the access status for this ticket?" or "Which customers have access they did not pay for?". The agent answers only from the engine's results and never changes access: fixes are made in the panel with a confirmation.
 
 ## Scenarios the engine detects
 
@@ -91,15 +92,17 @@ Jira ticket / Apps page / Rovo chat
 ```
 
 - **Engine** (`src/engine/reconcile.ts`): one pure function `reconcile(input) -> { mismatches, totals }`. The current time is passed in, so the same input always gives the same output. 20 unit tests cover each scenario and edge case.
+- **Storage** (`src/backend/store.ts`): Forge KVS. Long lists (payments, accounts, access records, activity log) are split into chunks below the 240 KiB value limit; tests run with that limit and thousands of records.
 - **Service** (`src/backend/service.ts`): the business rules around the engine.
   - A fix runs only with `confirmed: true` from the UI, and only for a mismatch that still exists when the engine runs again on fresh data.
   - Before access is granted, the payment must come from the account's email or from an email a person linked to it.
-  - A repeated click or request does not apply the fix twice.
+  - A repeated click or request does not apply the fix twice. Changes take a short storage lock, so two agents fixing different customers at the same moment never overwrite each other.
+  - The person's rights are checked on the server (`src/backend/access.ts`): Jira administrators, or support agents if an administrator allowed it.
   - Every fix is written to the activity log with the Atlassian account id of the person.
 - **Adapter** (`src/backend/adapter.ts`): the boundary to the customer's own service (grant, revoke, change tier, extend). This build ships a demo LMS. A real LMS or SaaS admin API would be one more adapter.
 - **UI** (`src/frontend/main-ui-kit`): Forge UI Kit, native rendering.
 - **Rovo** (`manifest.yml`, `rovo:agent` + two `action` modules): `get-access-status` (by email or by the ticket in context) and `find-mismatches` (by direction). Both return the engine's structured results and the rule that the agent never changes access.
-- **Permissions**: `read:jira-work` (read the ticket's reporter and description) and `storage:app`. No external network access.
+- **Permissions**: `read:jira-work` (read the ticket's reporter and description, and check whether the user is a Jira administrator) and `storage:app`. No external network access.
 
 ## Develop
 
