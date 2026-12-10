@@ -4,7 +4,7 @@
 // Every write is idempotent: repeating it leaves the same state, never a duplicate grant.
 
 import type { Account, Grant, Tier } from '../engine/types';
-import { KEYS, type Store } from './store';
+import { getList, KEYS, setList, type Store } from './store';
 
 export interface GrantRequest {
   accountId: string;
@@ -28,11 +28,11 @@ export class DemoServiceAdapter implements ServiceAdapter {
   constructor(private readonly store: Store) {}
 
   async listAccounts(): Promise<Account[]> {
-    return (await this.store.get<Account[]>(KEYS.accounts)) ?? [];
+    return getList<Account>(this.store, KEYS.accounts);
   }
 
   async getGrants(accountId?: string): Promise<Grant[]> {
-    const all = (await this.store.get<Grant[]>(KEYS.grants)) ?? [];
+    const all = await getList<Grant>(this.store, KEYS.grants);
     return accountId ? all.filter((g) => g.accountId === accountId) : all;
   }
 
@@ -42,7 +42,7 @@ export class DemoServiceAdapter implements ServiceAdapter {
     if (existing) {
       existing.tier = req.tier;
       existing.expiresAt = req.expiresAt;
-      await this.store.set(KEYS.grants, all);
+      await setList(this.store, KEYS.grants, all);
       return existing;
     }
     const created: Grant = {
@@ -54,7 +54,7 @@ export class DemoServiceAdapter implements ServiceAdapter {
       expiresAt: req.expiresAt,
     };
     all.push(created);
-    await this.store.set(KEYS.grants, all);
+    await setList(this.store, KEYS.grants, all);
     return created;
   }
 
@@ -62,7 +62,7 @@ export class DemoServiceAdapter implements ServiceAdapter {
     const all = await this.getGrants();
     const rest = all.filter((g) => g.id !== grantId);
     if (rest.length === all.length) return { removed: false };
-    await this.store.set(KEYS.grants, rest);
+    await setList(this.store, KEYS.grants, rest);
     return { removed: true };
   }
 
@@ -84,7 +84,7 @@ export class DemoServiceAdapter implements ServiceAdapter {
     const g = all.find((x) => x.id === grantId);
     if (!g) return undefined;
     change(g);
-    await this.store.set(KEYS.grants, all);
+    await setList(this.store, KEYS.grants, all);
     return g;
   }
 }

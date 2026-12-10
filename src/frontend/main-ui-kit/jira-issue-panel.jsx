@@ -5,7 +5,7 @@ import ForgeReconciler, {
   Box, Button, Heading, Inline, Lozenge, SectionMessage, Spinner, Stack, Text, Textfield, User,
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
-import { FixDialog, MismatchCard, accessLabel, columnStyle, day, money, time } from './shared';
+import { FixDialog, MismatchCard, ViewOnlyMessage, accessLabel, columnStyle, day, money, time } from './shared';
 
 const Column = ({ title, children }) => (
   <Box xcss={columnStyle}>
@@ -22,6 +22,7 @@ const App = () => {
   const [emailInput, setEmailInput] = useState('');
   const [notice, setNotice] = useState(null);
   const [fixing, setFixing] = useState(null);
+  const [access, setAccess] = useState(null);
 
   const loadFromIssue = async () => {
     setState((s) => ({ ...s, loading: true }));
@@ -38,6 +39,7 @@ const App = () => {
 
   useEffect(() => {
     loadFromIssue();
+    invoke('getAccess').then(setAccess).catch(() => setAccess({ canFix: false }));
   }, []);
 
   const refresh = () => (state.view ? lookup(state.view.email, state.source) : loadFromIssue());
@@ -92,6 +94,7 @@ const App = () => {
 
       {v && v.known && (
         <>
+          {v.mismatches.length > 0 && <ViewOnlyMessage access={access} />}
           {v.mismatches.length === 0 ? (
             <SectionMessage appearance="success" title="Access matches payments">
               <Text>Everything this customer paid for is granted, and nothing extra.</Text>
@@ -102,7 +105,7 @@ const App = () => {
                 {v.mismatches.length === 1 ? '1 problem found' : `${v.mismatches.length} problems found`}
               </Heading>
               {v.mismatches.map((m) => (
-                <MismatchCard key={m.id} m={m} onOpen={setFixing}
+                <MismatchCard key={m.id} m={m} onOpen={setFixing} canFix={Boolean(access?.canFix)}
                   linkAccount={v.account && m.email !== v.email ? v.account : undefined} />
               ))}
             </Stack>

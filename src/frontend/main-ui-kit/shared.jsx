@@ -94,9 +94,15 @@ export function evidenceText(m) {
 
 /**
  * Stateless: a button that asks the page to open the fix dialog, or a "manual review" label.
- * For a payment from another email, `linkAccount` (the ticket's customer) offers a confirmed link instead.
+ * For a payment from another email, `linkAccount` (the likely account) offers a confirmed link instead.
+ * Without `canFix` the button is shown disabled; the server refuses the change anyway.
  */
-export function fixControl(m, onOpen, spacing, linkAccount) {
+export function fixControl(m, onOpen, spacing, linkAccount, canFix = true) {
+  if (!canFix) {
+    return m.action.autoFixable
+      ? <Button spacing={spacing} isDisabled>{m.actionLabel}</Button>
+      : <Lozenge appearance="inprogress">Needs manual review</Lozenge>;
+  }
   if (m.reason === 'IDENTITY_MISMATCH' && linkAccount) {
     return (
       <Inline space="space.100" alignBlock="center" shouldWrap>
@@ -116,6 +122,16 @@ export function fixControl(m, onOpen, spacing, linkAccount) {
   );
 }
 
+/** Shown to people who can look but not change anything. */
+export function ViewOnlyMessage({ access }) {
+  if (!access || access.canFix) return null;
+  return (
+    <SectionMessage appearance="information" title="View only">
+      <Text>Only Jira administrators can apply fixes. An administrator can allow support agents on the Entitled page.</Text>
+    </SectionMessage>
+  );
+}
+
 /** One confirm dialog per page. The backend re-checks and is idempotent. */
 export function FixDialog({ mismatch, onClose, onDone }) {
   const [busy, setBusy] = useState(false);
@@ -128,7 +144,7 @@ export function FixDialog({ mismatch, onClose, onDone }) {
       const r = mismatch.link
         ? await invoke('linkIdentity', { mismatchId: mismatch.id, accountId: mismatch.link.id, confirmed: true })
         : await invoke('applyFix', { mismatchId: mismatch.id, confirmed: true });
-      if (r.status === 'refused') {
+      if (r.status === 'refused' || r.status === 'busy') {
         setError(r.message);
         setBusy(false);
         return;
@@ -177,7 +193,7 @@ export function FixDialog({ mismatch, onClose, onDone }) {
   );
 }
 
-export function MismatchCard({ m, onOpen, linkAccount }) {
+export function MismatchCard({ m, onOpen, linkAccount, canFix = true }) {
   return (
     <Box xcss={cardStyle}>
       <Stack space="space.100">
@@ -188,7 +204,7 @@ export function MismatchCard({ m, onOpen, linkAccount }) {
         <Text>{m.summary}</Text>
         {impactText(m) && <Text>Impact: {impactText(m)}</Text>}
         <Text>Compared: {evidenceText(m)}, catalog {m.evidence.skus.join(', ')}</Text>
-        <Inline>{fixControl(m, onOpen, undefined, linkAccount)}</Inline>
+        <Inline>{fixControl(m, onOpen, undefined, linkAccount, canFix)}</Inline>
       </Stack>
     </Box>
   );

@@ -7,6 +7,8 @@ import { kvs } from '@forge/kvs';
 import { EntitledService } from './backend/service';
 import { DemoServiceAdapter } from './backend/adapter';
 import type { Store } from './backend/store';
+import { can, type Actor } from './backend/access';
+import { adfText, pickCustomerEmail } from './backend/customer-email';
 import { normEmail } from './engine/reconcile';
 
 /** Forge Key-Value Store behind the Store interface. */
@@ -20,39 +22,42 @@ const kvsStore: Store = {
   async delete(key: string) {
     await kvs.delete(key);
   },
+  async setIfAbsent<T>(key: string, value: T, ttlSeconds: number) {
+    try {
+      await kvs.set(key, value as unknown as string, { keyPolicy: 'FAIL_IF_EXISTS', ttl: { value: ttlSeconds, unit: 'SECONDS' } });
+      return true;
+    } catch (error) {
+      // The key policy refuses an existing key. Anything else is a real error.
+      if ((await kvs.get(key)) !== undefined) return false;
+      throw error;
+    }
+  },
 };
 
 const service = () => new EntitledService(kvsStore, new DemoServiceAdapter(kvsStore));
 
-const EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
-
-/** Flatten Atlassian Document Format to plain text. */
-function adfText(node: unknown): string {
-  if (!node || typeof node !== 'object') return '';
-  const n = node as { text?: string; content?: unknown[] };
-  return (n.text ?? '') + ' ' + (n.content ?? []).map(adfText).join(' ');
-}
-
-/**
- * Work out which customer a ticket is about: an email in the ticket text that we know,
- * then the reporter's email, then any email in the text.
- */
+/** Which customer a ticket is about (rules in backend/customer-email.ts). The user must be able to see the ticket. */
 async function customerEmailForIssue(issueKey: string): Promise<{ email?: string; source?: string }> {
   const res = await api.asUser().requestJira(route`/rest/api/3/issue/${issueKey}?fields=reporter,summary,description`);
   if (!res.ok) return {};
   const issue = await res.json();
-  const text = `${issue.fields?.summary ?? ''} ${adfText(issue.fields?.description)}`;
-  const inText = [...new Set((text.match(EMAIL_RE) ?? []).map(normEmail))];
-  const reporter = issue.fields?.reporter?.emailAddress ? normEmail(issue.fields.reporter.emailAddress) : undefined;
-
   const input = await service().loadInput();
   const known = new Set([...input.accounts.map((a) => normEmail(a.email)), ...input.payments.map((p) => normEmail(p.payerEmail))]);
-  const knownInText = inText.find((e) => known.has(e));
-  if (knownInText) return { email: knownInText, source: 'ticket text' };
-  if (reporter && known.has(reporter)) return { email: reporter, source: 'ticket reporter' };
-  if (inText[0]) return { email: inText[0], source: 'ticket text' };
-  if (reporter) return { email: reporter, source: 'ticket reporter' };
-  return {};
+  return pickCustomerEmail({
+    text: `${issue.fields?.summary ?? ''} ${adfText(issue.fields?.description)}`,
+    reporterEmail: issue.fields?.reporter?.emailAddress,
+    known,
+  });
+}
+
+/** The current user and whether they hold the Jira "Administer Jira" permission. Checked on the server for every change. */
+async function currentActor(context: { accountId?: string }): Promise<Actor> {
+  const accountId = String(context.accountId ?? '');
+  if (!accountId) return { accountId, isAdmin: false };
+  const res = await api.asUser().requestJira(route`/rest/api/3/mypermissions?permissions=ADMINISTER`);
+  if (!res.ok) return { accountId, isAdmin: false };
+  const body = await res.json();
+  return { accountId, isAdmin: body?.permissions?.ADMINISTER?.havePermission === true };
 }
 
 const resolver = new Resolver();
@@ -71,20 +76,39 @@ resolver.define('getIssueCustomer', async ({ context }) => {
   return { found: true, issueKey, source, view: await service().customer(email) };
 });
 
+/** What the current user may do, so the UI can hide or disable buttons. The server checks again on every change. */
+resolver.define('getAccess', async ({ context }) => {
+  const actor = await currentActor(context);
+  const settings = await service().settings();
+  return {
+    isAdmin: actor.isAdmin,
+    canFix: can('fix', actor, settings),
+    canManageData: can('manageData', actor, settings),
+    settings,
+  };
+});
+
+resolver.define('saveSettings', async ({ payload, context }) =>
+  service().saveSettings({ agentsCanFix: payload.agentsCanFix === true }, await currentActor(context)));
+
 resolver.define('applyFix', async ({ payload, context }) =>
-  service().applyFix(String(payload.mismatchId), String(context.accountId ?? ''), payload.confirmed === true));
+  service().applyFix(String(payload.mismatchId), await currentActor(context), payload.confirmed === true));
 
 resolver.define('linkIdentity', async ({ payload, context }) =>
-  service().linkIdentity(String(payload.mismatchId), String(payload.accountId), String(context.accountId ?? ''), payload.confirmed === true));
+  service().linkIdentity(String(payload.mismatchId), String(payload.accountId), await currentActor(context), payload.confirmed === true));
 
-resolver.define('loadDemo', async () => {
+resolver.define('loadDemo', async ({ context }) => {
   const s = service();
+  const refused = await s.authorize('manageData', await currentActor(context));
+  if (refused) return { refused };
   await s.loadDemo();
   return s.overview();
 });
 
-resolver.define('resetDemo', async () => {
+resolver.define('resetDemo', async ({ context }) => {
   const s = service();
+  const refused = await s.authorize('manageData', await currentActor(context));
+  if (refused) return { refused };
   await s.resetDemo();
   return s.overview();
 });

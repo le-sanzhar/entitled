@@ -12,7 +12,8 @@ import { reconcile, expectedForEmail, normEmail, payerEmailsFor, type ExpectedEn
 import type { Account, Catalog, EngineInput, EngineResult, Grant, Mismatch, Payment } from '../engine/types';
 import { buildDemoData, DEMO_CATALOG } from '../demo/data';
 import type { ServiceAdapter } from './adapter';
-import { KEYS, type Store } from './store';
+import { can, denial, DEFAULT_SETTINGS, type AccessSettings, type Action, type Actor } from './access';
+import { deleteList, getList, KEYS, LIST_KEYS, setList, type Store } from './store';
 
 export interface AuditEntry {
   id: string;
@@ -38,6 +39,7 @@ export type FixResult =
   | { status: 'applied'; entry: AuditEntry }
   | { status: 'already_applied'; entry: AuditEntry }
   | { status: 'already_resolved' }
+  | { status: 'busy'; message: string }
   | { status: 'refused'; message: string };
 
 export interface CustomerView {
@@ -46,16 +48,28 @@ export interface CustomerView {
   paid: (Payment & { productName: string })[];
   shouldHave: ExpectedEntitlement[];
   granted: Grant[];
-  mismatches: (Mismatch & { actionLabel: string })[];
+  mismatches: LabeledMismatch[];
   history: AuditEntry[];
   known: boolean;
 }
 
-export type LabeledMismatch = Mismatch & { actionLabel: string };
+/** An account a payment from another email may belong to (scenario 5). */
+export interface Candidate {
+  id: string;
+  email: string;
+  name?: string;
+}
+
+export type LabeledMismatch = Mismatch & { actionLabel: string; candidates?: Candidate[] };
 export type OverviewResult = Omit<EngineResult, 'mismatches'> & { mismatches: LabeledMismatch[] };
 
-const AUDIT_LIMIT = 300;
+const AUDIT_LIMIT = 1000;
 const REPEAT_WINDOW_MS = 60_000;
+/** One writer at a time: fixes read and rewrite shared lists (access records, log). */
+const WRITE_LOCK = 'entitled:lock:writes';
+const LOCK_TTL_SECONDS = 60;
+const LOCK_ATTEMPTS = 12;
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export class EntitledService {
   constructor(
@@ -71,18 +85,61 @@ export class EntitledService {
   async loadInput(): Promise<EngineInput> {
     const [catalog, payments, accounts, grants, identityLinks] = await Promise.all([
       this.store.get<Catalog>(KEYS.catalog),
-      this.store.get<Payment[]>(KEYS.payments),
+      getList<Payment>(this.store, KEYS.payments),
       this.adapter.listAccounts(),
       this.adapter.getGrants(),
       this.store.get<Record<string, string>>(KEYS.identityLinks),
     ]);
     return {
-      catalog: catalog ?? DEMO_CATALOG, payments: payments ?? [], accounts, grants, now: this.nowIso(), identityLinks: identityLinks ?? {},
+      catalog: catalog ?? DEMO_CATALOG, payments, accounts, grants, now: this.nowIso(), identityLinks: identityLinks ?? {},
     };
   }
 
   async meta(): Promise<Meta> {
     return (await this.store.get<Meta>(KEYS.meta)) ?? {};
+  }
+
+  async settings(): Promise<AccessSettings> {
+    return { ...DEFAULT_SETTINGS, ...((await this.store.get<AccessSettings>(KEYS.settings)) ?? {}) };
+  }
+
+  /** Undefined when allowed, otherwise the reason in plain words. */
+  async authorize(action: Action, actor: Actor): Promise<string | undefined> {
+    if (!actor.accountId) return 'Unknown user.';
+    return can(action, actor, await this.settings()) ? undefined : denial(action);
+  }
+
+  async saveSettings(next: Partial<AccessSettings>, actor: Actor): Promise<{ status: 'saved'; settings: AccessSettings } | { status: 'refused'; message: string }> {
+    const refused = await this.authorize('settings', actor);
+    if (refused) return { status: 'refused', message: refused };
+    const settings = { ...(await this.settings()), agentsCanFix: next.agentsCanFix === true };
+    await this.store.set(KEYS.settings, settings);
+    return { status: 'saved', settings };
+  }
+
+  private label(m: Mismatch, input: EngineInput): LabeledMismatch {
+    const labeled: LabeledMismatch = { ...m, actionLabel: actionLabel(m, input.catalog) };
+    if (m.candidateAccountIds?.length) {
+      labeled.candidates = input.accounts
+        .filter((a) => m.candidateAccountIds!.includes(a.id))
+        .map((a) => ({ id: a.id, email: normEmail(a.email), name: a.name }));
+    }
+    return labeled;
+  }
+
+  /** Run fn while holding the write lock; wait briefly if someone else holds it. */
+  private async withWriteLock<T>(fn: () => Promise<T>): Promise<T | { status: 'busy'; message: string }> {
+    for (let attempt = 0; attempt < LOCK_ATTEMPTS; attempt++) {
+      if (await this.store.setIfAbsent(WRITE_LOCK, { at: this.nowIso() }, LOCK_TTL_SECONDS)) {
+        try {
+          return await fn();
+        } finally {
+          await this.store.delete(WRITE_LOCK);
+        }
+      }
+      await sleep(150 + attempt * 100);
+    }
+    return { status: 'busy', message: 'Another change is being saved. Please try again in a few seconds.' };
   }
 
   /** Full reconciliation for the overview page. */
@@ -92,7 +149,7 @@ export class EntitledService {
     const meta = { ...(await this.meta()), lastRunAt: input.now };
     await this.store.set(KEYS.meta, meta);
     return {
-      result: { ...result, mismatches: result.mismatches.map((m) => ({ ...m, actionLabel: actionLabel(m, input.catalog) })) },
+      result: { ...result, mismatches: result.mismatches.map((m) => this.label(m, input)) },
       meta,
       counts: { payments: input.payments.length, accounts: input.accounts.length, grants: input.grants.length, products: input.catalog.items.length },
     };
@@ -114,8 +171,8 @@ export class EntitledService {
     // Include identity mismatches where this account is a candidate (scenario 5).
     const mismatches = all
       .filter((m) => normEmail(m.email) === target || (account && m.candidateAccountIds?.includes(account.id)))
-      .map((m) => ({ ...m, actionLabel: actionLabel(m, input.catalog) }));
-    const audit = (await this.store.get<AuditEntry[]>(KEYS.audit)) ?? [];
+      .map((m) => this.label(m, input));
+    const audit = await getList<AuditEntry>(this.store, KEYS.audit);
     return {
       email: target,
       account,
@@ -129,16 +186,18 @@ export class EntitledService {
   }
 
   /** Apply the recommended fix for one mismatch, after human confirmation. */
-  async applyFix(mismatchId: string, actorAccountId: string, confirmed: boolean): Promise<FixResult> {
+  async applyFix(mismatchId: string, actor: Actor, confirmed: boolean): Promise<FixResult> {
     if (!confirmed) return { status: 'refused', message: 'A person must confirm this change first.' };
-    if (!actorAccountId) return { status: 'refused', message: 'Unknown user.' };
+    const refused = await this.authorize('fix', actor);
+    if (refused) return { status: 'refused', message: refused };
+    return this.withWriteLock(() => this.applyFixLocked(mismatchId, actor.accountId));
+  }
 
+  private async applyFixLocked(mismatchId: string, actorAccountId: string): Promise<FixResult> {
     // Idempotency: a repeat of the same fix within the window returns the first result.
-    const fixes = (await this.store.get<Record<string, AuditEntry>>(KEYS.fixes)) ?? {};
+    const fixes = await this.recentFixes();
     const previous = fixes[mismatchId];
-    if (previous && this.clock().getTime() - Date.parse(previous.at) < REPEAT_WINDOW_MS) {
-      return { status: 'already_applied', entry: previous };
-    }
+    if (previous) return { status: 'already_applied', entry: previous };
 
     // Re-run the engine on fresh data: never act on a stale screen.
     const input = await this.loadInput();
@@ -172,14 +231,17 @@ export class EntitledService {
    * Scenario 5: a person checked that a payment from another email belongs to this account.
    * Only records the link; access is then granted through the normal confirmed fix.
    */
-  async linkIdentity(mismatchId: string, accountId: string, actorAccountId: string, confirmed: boolean): Promise<FixResult> {
+  async linkIdentity(mismatchId: string, accountId: string, actor: Actor, confirmed: boolean): Promise<FixResult> {
     if (!confirmed) return { status: 'refused', message: 'A person must confirm this change first.' };
-    if (!actorAccountId) return { status: 'refused', message: 'Unknown user.' };
-    const fixes = (await this.store.get<Record<string, AuditEntry>>(KEYS.fixes)) ?? {};
+    const refused = await this.authorize('fix', actor);
+    if (refused) return { status: 'refused', message: refused };
+    return this.withWriteLock(() => this.linkIdentityLocked(mismatchId, accountId, actor.accountId));
+  }
+
+  private async linkIdentityLocked(mismatchId: string, accountId: string, actorAccountId: string): Promise<FixResult> {
+    const fixes = await this.recentFixes();
     const previous = fixes[mismatchId];
-    if (previous && this.clock().getTime() - Date.parse(previous.at) < REPEAT_WINDOW_MS) {
-      return { status: 'already_applied', entry: previous };
-    }
+    if (previous) return { status: 'already_applied', entry: previous };
     const input = await this.loadInput();
     const m = reconcile(input).mismatches.find((x) => x.id === mismatchId);
     if (!m) return { status: 'already_resolved' };
@@ -216,10 +278,17 @@ export class EntitledService {
       ...e,
     };
     fixes[m.id] = entry;
-    const audit = (await this.store.get<AuditEntry[]>(KEYS.audit)) ?? [];
+    const audit = await getList<AuditEntry>(this.store, KEYS.audit);
     await this.store.set(KEYS.fixes, fixes);
-    await this.store.set(KEYS.audit, [entry, ...audit.filter((x) => x.id !== entry.id)].slice(0, AUDIT_LIMIT));
+    await setList(this.store, KEYS.audit, [entry, ...audit.filter((x) => x.id !== entry.id)].slice(0, AUDIT_LIMIT));
     return entry;
+  }
+
+  /** Fixes from the last minute only, so this record stays small. */
+  private async recentFixes(): Promise<Record<string, AuditEntry>> {
+    const all = (await this.store.get<Record<string, AuditEntry>>(KEYS.fixes)) ?? {};
+    const now = this.clock().getTime();
+    return Object.fromEntries(Object.entries(all).filter(([, e]) => now - Date.parse(e.at) < REPEAT_WINDOW_MS));
   }
 
   private async execute(m: Mismatch): Promise<string> {
@@ -247,26 +316,31 @@ export class EntitledService {
   }
 
   async audit(limit = 50): Promise<AuditEntry[]> {
-    return ((await this.store.get<AuditEntry[]>(KEYS.audit)) ?? []).slice(0, limit);
+    return (await getList<AuditEntry>(this.store, KEYS.audit)).slice(0, limit);
   }
 
   /** Fill payments, catalog and the demo LMS so every scenario fires. Runs the real engine afterwards. */
   async loadDemo(): Promise<Meta> {
     const data = buildDemoData(this.clock());
     await this.store.set(KEYS.catalog, data.catalog);
-    await this.store.set(KEYS.payments, data.payments);
-    await this.store.set(KEYS.accounts, data.accounts);
-    await this.store.set(KEYS.grants, data.grants);
+    await setList(this.store, KEYS.payments, data.payments);
+    await setList(this.store, KEYS.accounts, data.accounts);
+    await setList(this.store, KEYS.grants, data.grants);
     await this.store.delete(KEYS.fixes);
-    await this.store.delete(KEYS.audit);
+    await deleteList(this.store, KEYS.audit);
     await this.store.delete(KEYS.identityLinks);
     const meta: Meta = { demoLoadedAt: this.nowIso() };
     await this.store.set(KEYS.meta, meta);
     return meta;
   }
 
+  /** Remove all data Entitled stored, except the access settings. */
   async resetDemo(): Promise<void> {
-    await Promise.all(Object.values(KEYS).map((k) => this.store.delete(k)));
+    const singles = Object.values(KEYS).filter((k) => !LIST_KEYS.includes(k) && k !== KEYS.settings);
+    await Promise.all([
+      ...LIST_KEYS.map((k) => deleteList(this.store, k)),
+      ...singles.map((k) => this.store.delete(k)),
+    ]);
   }
 }
 
