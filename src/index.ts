@@ -10,6 +10,10 @@ import type { Store } from './backend/store';
 import { can, type Actor } from './backend/access';
 import { adfText, pickCustomerEmail } from './backend/customer-email';
 import { normEmail } from './engine/reconcile';
+import { exampleCsv, IMPORT_HELP, type ImportKind } from './import/examples';
+
+const IMPORT_KINDS: ImportKind[] = ['catalog', 'payments', 'access'];
+const importKind = (v: unknown): ImportKind => (IMPORT_KINDS.includes(v as ImportKind) ? (v as ImportKind) : 'payments');
 
 /** Forge Key-Value Store behind the Store interface. */
 const kvsStore: Store = {
@@ -96,6 +100,14 @@ resolver.define('applyFix', async ({ payload, context }) =>
 
 resolver.define('linkIdentity', async ({ payload, context }) =>
   service().linkIdentity(String(payload.mismatchId), String(payload.accountId), await currentActor(context), payload.confirmed === true));
+
+resolver.define('getImportExample', async ({ payload }) => {
+  const kind = importKind(payload.kind);
+  return { kind, text: exampleCsv(kind, new Date()), help: IMPORT_HELP[kind] };
+});
+
+resolver.define('importData', async ({ payload, context }) =>
+  service().importData(importKind(payload.kind), String(payload.text ?? ''), await currentActor(context), payload.apply === true));
 
 resolver.define('loadDemo', async ({ context }) => {
   const s = service();

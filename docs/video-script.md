@@ -2,7 +2,7 @@
 
 Before recording:
 - Jira language: English (Profile → Personal settings → Language).
-- Global page → **Reset demo data**, then **Load demo data**.
+- Global page → **Clear data**, then **Load demo data**.
 - Prepare two tickets in a support space (description text below), created after loading the demo:
   - "I paid for Premium but have no access" — mentions alex.rivera@example.com.
   - "I paid but Premium is not active on my account" — mentions jordan.lee@example.com.

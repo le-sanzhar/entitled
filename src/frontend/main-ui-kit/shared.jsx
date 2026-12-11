@@ -53,7 +53,8 @@ export const day = (iso) => (iso ? iso.slice(0, 10) : '');
 export const time = (iso) => (iso ? `${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC` : '');
 
 export function accessLabel(resource, tier) {
-  const name = resource.startsWith('course:') ? `Course: ${resource.slice(7).replace(/-/g, ' ')}` : cap(resource);
+  const i = resource.indexOf(':');
+  const name = i > 0 ? `${cap(resource.slice(0, i))}: ${resource.slice(i + 1).replace(/-/g, ' ')}` : cap(resource);
   return tier ? `${cap(tier)} ${name.toLowerCase()}` : name;
 }
 

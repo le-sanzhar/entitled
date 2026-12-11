@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { EntitledService } from '../src/backend/service';
 import { DemoServiceAdapter } from '../src/backend/adapter';
+import { exampleCsv } from '../src/import/examples';
 import { memoryStore, setList, KEYS, KVS_MAX_VALUE_BYTES, type Store } from '../src/backend/store';
 
 const START = new Date('2026-12-10T12:00:00Z');
@@ -173,5 +174,47 @@ describe('fixes', () => {
     const reasons = (await svc.overview()).result.mismatches.map((m) => m.reason);
     expect(reasons).not.toContain('EXPIRY_NOT_EXTENDED');
     expect(reasons).not.toContain('WRONG_TIER_LOWER');
+  });
+});
+
+describe('import', () => {
+  const NOW_EXAMPLES = () => now;
+
+  it('only admins import, and a preview changes nothing', async () => {
+    const text = exampleCsv('payments', NOW_EXAMPLES());
+    expect(await svc.importData('payments', text, AGENT, true)).toMatchObject({ status: 'refused' });
+    const preview = await svc.importData('payments', text, ADMIN, false);
+    expect(preview).toMatchObject({ status: 'preview', counts: { payments: 5 } });
+    expect((await svc.overview()).counts.payments).toBe(13);
+  });
+
+  it('refuses a file with errors and keeps the current data', async () => {
+    const r = await svc.importData('payments', 'payer_email,sku,amount,paid_at\nbad,pro,1,2026-12-01\n', ADMIN, true);
+    expect(r).toMatchObject({ status: 'invalid' });
+    expect((await svc.overview()).counts.payments).toBe(13);
+  });
+
+  it('imports catalog, payments and access, then the engine runs on them', async () => {
+    for (const kind of ['catalog', 'payments', 'access'] as const) {
+      expect(await svc.importData(kind, exampleCsv(kind, now), ADMIN, true)).toMatchObject({ status: 'imported' });
+    }
+    const { result, meta, counts } = await svc.overview();
+    expect(counts).toMatchObject({ payments: 5, products: 3 });
+    expect(meta.demoLoadedAt).toBeUndefined();
+    expect(meta.importedAt).toBeDefined();
+    expect(result.mismatches.map((m) => m.reason).sort()).toEqual([
+      'NOT_GRANTED', 'NO_PAYMENT', 'REFUNDED', 'SUBSCRIPTION_EXPIRED', 'WRONG_TIER_LOWER',
+    ]);
+    expect(result.mismatches.find((m) => m.reason === 'REFUNDED')!.actionLabel).toBe('Remove Film Preset Pack access');
+  });
+
+  it('warns about products missing from the catalog and gives subscriptions without an end one month', async () => {
+    const r = await svc.importData('payments',
+      'payer_email,sku,amount,paid_at\nnew@example.org,plan-premium-monthly,49,2026-12-01\nx@example.org,mystery,5,2026-12-01\n',
+      ADMIN, true);
+    expect(r.status).toBe('imported');
+    expect(r.warnings?.join(' ')).toMatch(/mystery/);
+    const v = await svc.customer('new@example.org');
+    expect(v.paid[0].periodEnd).toBe('2027-01-01T00:00:00Z');
   });
 });

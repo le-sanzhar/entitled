@@ -349,7 +349,8 @@ function laterFirst(a: Payment, b: Payment): number {
 }
 
 function label(resource: string, tier?: Tier): string {
-  const name = resource.startsWith('course:') ? `course "${resource.slice(7)}"` : resource;
+  const i = resource.indexOf(':');
+  const name = i > 0 ? `${resource.slice(0, i)} "${resource.slice(i + 1)}"` : resource;
   return tier ? `${cap(tier)} ${name}` : name;
 }
 

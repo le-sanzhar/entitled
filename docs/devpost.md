@@ -21,6 +21,7 @@ In Jira:
 - **Global page.** All mismatches, filters by direction, revenue not collected, a full check, and an activity log: who fixed what, when, based on which payment.
 - **Rovo agent "Entitled Assistant".** Explains a customer's access status or lists mismatches, using only the engine's results. It never changes access itself: the fix is always a human decision in the panel.
 - **Demo mode.** One click loads fictional payments, a catalog and a demo LMS, and the real engine runs on them. Agents can look up any email, fix things and watch the results change.
+- **Your own data.** Administrators paste CSV exports: a product catalog, payments, and customers with their access. Entitled checks every line, explains what is wrong, and runs the same engine on the imported data. An example for a second, fictional company is one click away.
 
 ## How we built it
 
@@ -29,7 +30,7 @@ In Jira:
 - **Safe fixes.** A fix runs only after a person confirms it. The engine runs again on fresh data first. Before granting, the payment must belong to the account. The fix is idempotent (double clicks do nothing twice) and logged with the person's Atlassian account.
 - **A payment from another email is never auto-fixed.** A person confirms that the payment belongs to the ticket's customer; the link is logged; then the normal grant is offered.
 - **An adapter boundary** for the customer's service: grant, revoke, change plan, extend. The demo LMS is one adapter; a real LMS or SaaS admin API would be another.
-- 55 unit tests (vitest) cover every scenario, the edge cases, the fix rules, rights, concurrent fixes and storage limits.
+- 69 unit tests (vitest) cover every scenario, the edge cases, the fix rules, rights, concurrent fixes, storage limits and CSV import.
 - **Rights and safety.** Only Jira administrators apply fixes unless they allow support agents; the server checks every change. A short storage lock means two agents fixing at the same moment never overwrite each other.
 
 ## Challenges we ran into

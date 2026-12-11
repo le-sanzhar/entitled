@@ -8,6 +8,7 @@ import { invoke } from '@forge/bridge';
 import {
   DirectionLozenge, FixDialog, REASON_LABEL, ViewOnlyMessage, cardStyle, fixControl, impactText, statStyle, sumMoney, time,
 } from './shared';
+import { ImportDialog } from './import-dialog';
 
 const Stat = ({ label, value, hint }) => (
   <Box xcss={statStyle}>
@@ -52,6 +53,7 @@ const App = () => {
   const [notice, setNotice] = useState(null);
   const [fixing, setFixing] = useState(null);
   const [access, setAccess] = useState(null);
+  const [importOpen, setImportOpen] = useState(false);
 
   const refresh = async (label = 'run') => {
     setBusy(label);
@@ -107,7 +109,7 @@ const App = () => {
     }
     setData(overview);
     setAudit([]);
-    success('Demo data removed.');
+    success('All data removed.');
     setBusy(null);
   };
 
@@ -135,9 +137,11 @@ const App = () => {
           {busy === 'run' ? 'Checking…' : 'Run full check'}
         </Button>
         {canManage && <Button onClick={loadDemo} isDisabled={Boolean(busy)}>{busy === 'demo' ? 'Loading…' : 'Load demo data'}</Button>}
-        {canManage && <Button appearance="subtle" onClick={() => setConfirmReset(true)} isDisabled={Boolean(busy) || empty}>Reset demo data</Button>}
+        {canManage && <Button onClick={() => setImportOpen(true)} isDisabled={Boolean(busy)}>Import data</Button>}
+        {canManage && <Button appearance="subtle" onClick={() => setConfirmReset(true)} isDisabled={Boolean(busy) || empty}>Clear data</Button>}
         {meta.lastRunAt && <Text>Last check: {time(meta.lastRunAt)}</Text>}
         {meta.demoLoadedAt && <Lozenge appearance="new">Demo data</Lozenge>}
+        {meta.importedAt && <Lozenge appearance="success">Imported data</Lozenge>}
       </Inline>
 
       {access?.isAdmin && (
@@ -155,7 +159,7 @@ const App = () => {
         <SectionMessage appearance="information" title="No data yet">
           <Text>
             {canManage
-              ? 'Click "Load demo data" to fill in fictional payments, a product catalog and a demo course platform. Entitled then runs its check and shows every mismatch it finds.'
+              ? 'Click "Load demo data" to fill in fictional payments, a product catalog and a demo course platform, or "Import data" to paste your own CSV files. Entitled then runs its check and shows every mismatch it finds.'
               : 'Ask a Jira administrator to open this page and load the demo data.'}
           </Text>
         </SectionMessage>
@@ -210,14 +214,23 @@ const App = () => {
 
       <FixDialog mismatch={fixing} onClose={() => setFixing(null)} onDone={onFixed} />
 
+      <ImportDialog
+        isOpen={importOpen}
+        onClose={() => setImportOpen(false)}
+        onImported={(text) => {
+          success(text);
+          refresh();
+        }}
+      />
+
       <ModalTransition>
         {confirmReset && (
           <Modal onClose={() => setConfirmReset(false)}>
-            <ModalHeader><ModalTitle appearance="warning">Reset demo data?</ModalTitle></ModalHeader>
-            <ModalBody><Text>This removes all demo payments, customers, access records and the activity log.</Text></ModalBody>
+            <ModalHeader><ModalTitle appearance="warning">Clear all data?</ModalTitle></ModalHeader>
+            <ModalBody><Text>This removes all payments, the catalog, customers, access records and the activity log from Entitled. Settings stay.</Text></ModalBody>
             <ModalFooter>
               <Button appearance="subtle" onClick={() => setConfirmReset(false)}>Cancel</Button>
-              <Button appearance="danger" onClick={resetDemo}>Reset</Button>
+              <Button appearance="danger" onClick={resetDemo}>Clear data</Button>
             </ModalFooter>
           </Modal>
         )}

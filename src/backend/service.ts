@@ -14,6 +14,8 @@ import { buildDemoData, DEMO_CATALOG } from '../demo/data';
 import type { ServiceAdapter } from './adapter';
 import { can, denial, DEFAULT_SETTINGS, type AccessSettings, type Action, type Actor } from './access';
 import { deleteList, getList, KEYS, LIST_KEYS, setList, type Store } from './store';
+import { parseAccess, parseCatalog, parsePayments, type RowError } from '../import/parse';
+import type { ImportKind } from '../import/examples';
 
 export interface AuditEntry {
   id: string;
@@ -32,7 +34,17 @@ export interface AuditEntry {
 
 export interface Meta {
   demoLoadedAt?: string;
+  /** Set when a person imported their own data; the demo label goes away. */
+  importedAt?: string;
   lastRunAt?: string;
+}
+
+export interface ImportResult {
+  status: 'preview' | 'imported' | 'invalid' | 'refused' | 'busy';
+  message?: string;
+  counts?: Record<string, number>;
+  errors?: RowError[];
+  warnings?: string[];
 }
 
 export type FixResult =
@@ -319,6 +331,59 @@ export class EntitledService {
     return (await getList<AuditEntry>(this.store, KEYS.audit)).slice(0, limit);
   }
 
+  /**
+   * Import one pasted CSV file. apply=false only checks it. A file with any bad row is not imported.
+   * Each file replaces the current data of its kind; the engine then runs on the new data.
+   */
+  async importData(kind: ImportKind, text: string, actor: Actor, apply: boolean): Promise<ImportResult> {
+    const refused = await this.authorize('manageData', actor);
+    if (refused) return { status: 'refused', message: refused };
+    const input = await this.loadInput();
+    const warnings: string[] = [];
+    let counts: Record<string, number>;
+    let errors: RowError[];
+    let write: () => Promise<void>;
+
+    if (kind === 'catalog') {
+      const r = parseCatalog(text);
+      errors = r.errors;
+      counts = { products: r.catalog.items.length };
+      write = () => this.store.set(KEYS.catalog, r.catalog);
+    } else if (kind === 'payments') {
+      const r = parsePayments(text);
+      errors = r.errors;
+      const items = new Map(input.catalog.items.map((i) => [i.sku, i]));
+      const unknown = [...new Set(r.items.filter((p) => !items.has(p.sku)).map((p) => p.sku))];
+      if (unknown.length) {
+        warnings.push(`Products not in the catalog: ${unknown.join(', ')}. Entitled ignores these payments until the catalog has them.`);
+      }
+      for (const p of r.items) {
+        if (!p.periodEnd && items.get(p.sku)?.kind === 'subscription') p.periodEnd = plusOneMonth(p.paidAt);
+      }
+      counts = { payments: r.items.length };
+      write = () => setList(this.store, KEYS.payments, r.items);
+    } else {
+      const r = parseAccess(text);
+      errors = r.errors;
+      counts = { customers: r.accounts.length, accessRecords: r.grants.length };
+      write = async () => {
+        await setList(this.store, KEYS.accounts, r.accounts);
+        await setList(this.store, KEYS.grants, r.grants);
+      };
+    }
+
+    if (errors.length) return { status: 'invalid', counts, errors: errors.slice(0, 50), warnings };
+    if (!apply) return { status: 'preview', counts, warnings };
+    const done = await this.withWriteLock(async () => {
+      await write();
+      await this.store.delete(KEYS.fixes);
+      const { demoLoadedAt: _demo, ...meta } = await this.meta();
+      await this.store.set(KEYS.meta, { ...meta, importedAt: this.nowIso() });
+      return { status: 'imported' as const, counts, warnings };
+    });
+    return done;
+  }
+
   /** Fill payments, catalog and the demo LMS so every scenario fires. Runs the real engine afterwards. */
   async loadDemo(): Promise<Meta> {
     const data = buildDemoData(this.clock());
@@ -344,6 +409,13 @@ export class EntitledService {
   }
 }
 
+/** Same day next month, e.g. 2026-12-01 -> 2027-01-01 (end of month is clamped by Date). */
+function plusOneMonth(iso: string): string {
+  const d = new Date(iso);
+  d.setUTCMonth(d.getUTCMonth() + 1);
+  return d.toISOString().replace(/\.\d{3}Z$/, 'Z');
+}
+
 /** Button text for the recommended action, in plain English. */
 export function actionLabel(m: Mismatch, catalog: Catalog): string {
   const a = m.action;
@@ -363,9 +435,10 @@ export function actionLabel(m: Mismatch, catalog: Catalog): string {
 }
 
 function resourceLabel(resource: string, tier: string | undefined, catalog: Catalog): string {
-  if (resource.startsWith('course:')) {
+  // "course:typescript", "presets:film": use the product's name from the catalog.
+  if (resource.includes(':')) {
     const item = catalog.items.find((i) => i.grants.some((g) => g.resource === resource));
-    return item ? item.name.replace(/ \(course\)$/, '') : resource.slice(7);
+    return item ? item.name.replace(/ \(course\)$/, '') : resource.slice(resource.indexOf(':') + 1).replace(/-/g, ' ');
   }
   return tier ? `${cap(tier)} ${resource}` : resource;
 }
