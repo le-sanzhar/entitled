@@ -15,18 +15,18 @@ Entitled compares what the customer **paid** (payments, refunds, subscription pe
 - **Paid, not received**: paid but never granted, a lower plan than paid for, course not enrolled, renewal not applied, paid from a different email.
 - **Received, not paid**: refunded or ended but still active, a higher plan than paid for, access with no payment.
 
-For the second group Entitled shows the list price of that access per month. This is revenue at risk, not lost revenue: some of these customers would never pay and simply lose access after the fix.
+For the second group Entitled shows the monthly list price of the access nobody pays for. For a higher plan than paid for, it counts only the difference: paid for Basic at $20, has Premium at $50, so $30. This is revenue at risk, not lost revenue: some of these customers would never pay and simply lose access after the fix.
 
 In Jira:
 
 - **Issue panel.** Entitled finds the customer email in the ticket and shows Paid / Should have / Has access side by side, with the reason, the evidence (which payment, which access record) and a recommended fix that a person confirms.
 - **Entitled page.** All mismatches, filtered by direction, a full check and an activity log: who changed what, when, and based on which payment.
-- **Rovo agent.** Answers questions in plain language: "what's wrong with this customer?" in a ticket, or "who has access without paying?" for finance, who don't open the app. It reads only the engine's results, so it can't invent a status or an amount, and it cannot change access.
+- **Rovo agent.** Answers questions in plain language: "what's wrong with this customer?" in a ticket, or "who has access without paying?" for finance, who don't open the app. It uses the engine's results as its source of truth instead of calculating statuses or amounts itself, and it cannot change access.
 
 ## What works today, and what doesn't yet
 
 - **Data comes in as CSV.** An administrator pastes three exports: product catalog, payments, customers with their access. Entitled checks every line and reports errors by line number. A demo data set and a second example company are one click away.
-- **A fix changes Entitled's own access records** (the demo course platform, or the imported records) and logs the change. It does not yet change access in a real Stripe account or SaaS admin panel: that needs a connector per system, which is the next step. Until then the panel shows which access to change and why, so the agent can make the change in their own system.
+- **On imported data, a fix is recorded, not yet verified.** It updates Entitled's copy of the access records and is logged, but it does not change access in the real system: that needs a connector per system, which is the next step. Until then the agent makes the change in their own system. The next import of the access export replaces Entitled's copy with the real state, so if the change was not made there, the mismatch comes back. On the demo course platform a fix changes the access itself.
 
 ## How we built it
 
@@ -51,6 +51,7 @@ In Jira:
 ## What's next for Entitled
 
 - Connectors that read payments from Stripe and change access through real admin APIs, so fixes reach the real system.
+- Separate statuses for a mismatch: detected, fix recorded, and resolved only after a fresh check on new data confirms it.
 - Scheduled checks and a weekly summary for finance.
 - Real-world validation: running it on a subscription business's own exports to see which mismatches are most common.
 
