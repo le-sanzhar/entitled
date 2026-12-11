@@ -60,6 +60,9 @@ export function accessLabel(resource, tier) {
 
 export const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : '');
 
+/** Shown after a fix on imported data: Entitled changed its own copy, not the customer's real system. */
+export const RECORDED_NOTE = 'This changed Entitled\'s copy of the imported data only: make the same change in your own system. The next import of access data checks it.';
+
 /** Plain-English names of mismatch reasons for support agents. */
 export const REASON_LABEL = {
   NOT_GRANTED: 'Paid, no access',

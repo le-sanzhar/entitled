@@ -30,6 +30,8 @@ export interface AuditEntry {
   actionLabel: string;
   evidence: Mismatch['evidence'];
   outcome: string;
+  /** The data was imported: the fix changed Entitled's copy only, the real system still needs the same change. */
+  recordedOnly?: boolean;
 }
 
 export interface Meta {
@@ -233,8 +235,9 @@ export class EntitledService {
     }
 
     const outcome = await this.execute(m);
+    const recordedOnly = Boolean((await this.meta()).importedAt) || undefined;
     const entry = await this.log(fixes, m, {
-      actorAccountId, email: m.email, action: m.action, actionLabel: actionLabel(m, input.catalog), outcome,
+      actorAccountId, email: m.email, action: m.action, actionLabel: actionLabel(m, input.catalog), outcome, recordedOnly,
     });
     return { status: 'applied', entry };
   }
@@ -276,7 +279,7 @@ export class EntitledService {
   private async log(
     fixes: Record<string, AuditEntry>,
     m: Mismatch,
-    e: Pick<AuditEntry, 'actorAccountId' | 'email' | 'action' | 'actionLabel' | 'outcome'>,
+    e: Pick<AuditEntry, 'actorAccountId' | 'email' | 'action' | 'actionLabel' | 'outcome' | 'recordedOnly'>,
   ): Promise<AuditEntry> {
     const at = this.nowIso();
     const entry: AuditEntry = {

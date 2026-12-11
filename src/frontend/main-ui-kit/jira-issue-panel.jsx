@@ -5,7 +5,7 @@ import ForgeReconciler, {
   Box, Button, Heading, Inline, Lozenge, SectionMessage, Spinner, Stack, Text, Textfield, User,
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
-import { FixDialog, MismatchCard, ViewOnlyMessage, accessLabel, columnStyle, day, money, time } from './shared';
+import { FixDialog, MismatchCard, RECORDED_NOTE, ViewOnlyMessage, accessLabel, columnStyle, day, money, time } from './shared';
 
 const Column = ({ title, children }) => (
   <Box xcss={columnStyle}>
@@ -46,7 +46,9 @@ const App = () => {
 
   const onFixed = (r) => {
     setFixing(null);
-    setNotice(r.status === 'already_resolved' ? 'Already fixed.' : `Done: ${r.entry.actionLabel}. ${r.entry.outcome}`
+    setNotice(r.status === 'already_resolved' ? 'Already fixed.'
+      : r.entry.recordedOnly ? `Fix recorded: ${r.entry.actionLabel}. ${RECORDED_NOTE}`
+      : `Done: ${r.entry.actionLabel}. ${r.entry.outcome}`
       + (r.entry.action.type === 'LINK_IDENTITY' ? ' Review the next step below.' : ''));
     refresh();
   };
@@ -151,7 +153,7 @@ const App = () => {
                 <Inline key={h.id} space="space.100" alignBlock="center" shouldWrap>
                   <Text>{time(h.at)}</Text>
                   <User accountId={h.actorAccountId} />
-                  <Text>{h.actionLabel}. {h.outcome}</Text>
+                  <Text>{h.actionLabel}. {h.outcome}{h.recordedOnly ? ' Recorded in Entitled only, not verified yet.' : ''}</Text>
                 </Inline>
               ))}
             </Stack>

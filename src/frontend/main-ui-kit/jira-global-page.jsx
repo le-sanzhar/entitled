@@ -6,7 +6,7 @@ import ForgeReconciler, {
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
 import {
-  DirectionLozenge, FixDialog, REASON_LABEL, ViewOnlyMessage, cardStyle, fixControl, impactText, statStyle, sumMoney, time,
+  DirectionLozenge, FixDialog, REASON_LABEL, RECORDED_NOTE, ViewOnlyMessage, cardStyle, fixControl, impactText, statStyle, sumMoney, time,
 } from './shared';
 import { ImportDialog } from './import-dialog';
 
@@ -115,7 +115,9 @@ const App = () => {
 
   const onFixed = (r) => {
     setFixing(null);
-    success(r.status === 'already_resolved' ? 'Already fixed.' : `Done: ${r.entry.actionLabel} for ${r.entry.email}. ${r.entry.outcome}`);
+    if (r.status === 'already_resolved') success('Already fixed.');
+    else if (r.entry.recordedOnly) success(`Fix recorded: ${r.entry.actionLabel} for ${r.entry.email}. ${RECORDED_NOTE}`);
+    else success(`Done: ${r.entry.actionLabel} for ${r.entry.email}. ${r.entry.outcome}`);
     refresh();
   };
 
@@ -197,6 +199,7 @@ const App = () => {
                       <Inline space="space.100" alignBlock="center" shouldWrap>
                         <Text weight="bold">{e.actionLabel}</Text>
                         <Text>for {e.email}</Text>
+                        {e.recordedOnly && <Lozenge appearance="inprogress">Recorded, not verified</Lozenge>}
                       </Inline>
                       <Inline space="space.100" alignBlock="center" shouldWrap>
                         <Text>{time(e.at)} by</Text>

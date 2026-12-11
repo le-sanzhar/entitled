@@ -208,6 +208,26 @@ describe('import', () => {
     expect(result.mismatches.find((m) => m.reason === 'REFUNDED')!.actionLabel).toBe('Remove Film Preset Pack access');
   });
 
+  it('a fix on demo data changes access: it is not marked as recorded only', async () => {
+    const m = await find('NOT_GRANTED');
+    const r = await svc.applyFix(m.id, ADMIN, true);
+    expect(r.status).toBe('applied');
+    expect(r.status === 'applied' && r.entry.recordedOnly).toBeFalsy();
+  });
+
+  it('a fix on imported data is recorded, not verified: the next import of the same access export brings it back', async () => {
+    for (const kind of ['catalog', 'payments', 'access'] as const) {
+      await svc.importData(kind, exampleCsv(kind, now), ADMIN, true);
+    }
+    const m = await find('NOT_GRANTED');
+    const r = await svc.applyFix(m.id, ADMIN, true);
+    expect(r).toMatchObject({ status: 'applied', entry: { recordedOnly: true } });
+    expect((await svc.overview()).result.mismatches.find((x) => x.id === m.id)).toBeUndefined();
+    // Nobody changed the real system: re-importing its access export shows the mismatch again.
+    await svc.importData('access', exampleCsv('access', now), ADMIN, true);
+    expect((await svc.overview()).result.mismatches.find((x) => x.id === m.id)).toBeDefined();
+  });
+
   it('warns about products missing from the catalog and gives subscriptions without an end one month', async () => {
     const r = await svc.importData('payments',
       'payer_email,sku,amount,paid_at\nnew@example.org,plan-premium-monthly,49,2026-12-01\nx@example.org,mystery,5,2026-12-01\n',
