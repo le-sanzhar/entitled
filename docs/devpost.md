@@ -43,6 +43,13 @@ In Jira:
 - Rovo works only on sites where it is enabled, so the agent was tested on a Rovo-enabled developer site.
 - We tried Customer Service Management's Entitlements API from Forge. It works, but its entitlement means "a product a customer gets support for", without plans or end dates, so Entitled keeps its own catalog.
 
+## Accomplishments that we're proud of
+
+- One reconciliation engine serves support agents, administrators and finance, so the panel, the Entitled page and the Rovo agent give the same answer.
+- Both sides of the problem in one workflow: customers who paid and didn't get access, and access nobody pays for.
+- Every recommended fix is backed by evidence, needs a person's approval and is written to the activity log.
+- 71 automated tests cover the business rules, edge cases, rights and concurrent fixes.
+
 ## What we learned
 
 - The rules for "what should this customer have right now" are where the real decisions are: overlapping payments, refunds, grace periods, emails that don't match. Keeping them in one engine without I/O made them easy to test.
