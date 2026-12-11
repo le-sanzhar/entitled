@@ -2,6 +2,8 @@
 
 **Entitled bridges the gap between what customers pay for and what they actually receive: it detects access mismatches and helps support teams resolve them in Jira.**
 
+Demo video (3 min): https://youtu.be/PZrFQa0km4o
+
 A customer writes "I paid but Premium is still not active". A support agent opens the ticket and checks three places: the payment system, the price list, and the product's admin panel. Entitled does this in one view. It compares:
 
 - **Paid**: payments, Stripe-like (subscriptions, one-time purchases, refunds).
@@ -137,7 +139,9 @@ What we checked before building (`docs/stage2-risks.md`):
 
 ## Install
 
-Install link: _added at submission_.
+Install the app on your Jira Cloud site (a site administrator installs it): [install link](https://developer.atlassian.com/console/install/52fbc362-1441-47c7-9d46-263844df1e1b?signature=AYABeARtFH4CzPeWw40tml2NA8wAAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucBUifv8zIur2Y%2Fmjvu5v1XigAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDPcM3tA%2FJTOQrckbWgIBEIA7ld1GpZ3cFkn8hRHlRUKvmtU3q8j2MDq7V4eXToewdH16jHvtNupXiOnJMDgqdrWh8QBo51v8HospHoQAB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgFPK2tNg3Lb0WUXqPnLnCGsAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMmAVIHR76OSUNalmgAgEQgDveigmyT2RlS4Uu4W2S9IQg03nCWVNrARPaeXDFlpcrXi1DRYCZY4JjNaHiP2rMqslV2Fa09ABlS%2FIKlQAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEASHcjNsXoIEfexC9aHqlpIMAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAyCdNmvFPwWShbpPPACARCAO3C5cbwDwD8NSc32wSYvk%2FH130Y3%2FDvnUgMWsczqXa%2BQavgQi0lKvwx4Q0pui3GQpVV%2BGoboKw%2FNEeCeAgAAAAAMAAAQAAAAAAAAAAAAAAAAAHepSEQrGvX8fNi0w%2B75F73%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADLd9XMzN6Qq5Q%2FLDraG11Rk53nOSXrlLGLR%2F2avjdlYpwsqd6Froq5VlrrqDXgi0ZqRx%2B00%2FsDF%2FzFK4c4RyjsXIhw%3D&product=jira).
+
+Then open **Apps → Entitled** in Jira and click **Load demo data**.
 
 ## Privacy and support
 
