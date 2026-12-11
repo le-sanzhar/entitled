@@ -232,3 +232,29 @@ describe('stable ids and determinism', () => {
     expect(reconcile(data).totals).toMatchObject({ under: 1, over: 1, monthlyRevenueAtRisk: { USD: 1000 } });
   });
 });
+
+describe('two plans with different end dates are never merged', () => {
+  // Premium until 31 Dec and Basic until 31 Mar must not become "Premium until 31 Mar".
+  const payments = [
+    pay({ id: 'pay-premium', sku: 'plan-premium-monthly', periodEnd: '2026-12-31T23:59:59Z' }),
+    pay({ id: 'pay-basic', sku: 'plan-basic-monthly', amount: 1000, periodEnd: '2027-03-31T23:59:59Z' }),
+  ];
+
+  it('before 31 Dec: Premium, with the Premium payment\'s own end date', () => {
+    const r = reconcile(input({ payments }));
+    expect(r.mismatches).toHaveLength(1);
+    expect(r.mismatches[0].action).toMatchObject({ type: 'GRANT', tier: 'premium', expiresAt: '2026-12-31T23:59:59Z' });
+    expect(r.mismatches[0].evidence.paymentIds).toEqual(['pay-premium']);
+  });
+
+  it('after 31 Dec: Premium access still active is over-entitlement, Basic until 31 Mar is expected', () => {
+    const r = reconcile(input({
+      payments,
+      now: '2027-01-05T12:00:00Z',
+      grants: [grant({ id: 'g-1', resource: 'platform', tier: 'premium', expiresAt: '2027-03-31T23:59:59Z' })],
+    }));
+    expect(r.mismatches).toHaveLength(1);
+    expect(r.mismatches[0]).toMatchObject({ direction: 'over', reason: 'WRONG_TIER_HIGHER' });
+    expect(r.mismatches[0].action).toMatchObject({ type: 'CHANGE_TIER', tier: 'basic', expiresAt: '2027-03-31T23:59:59Z' });
+  });
+});
