@@ -27,7 +27,7 @@ Built for Codegeist 2026, category **Apps for Business Teams** (support and fina
 2. **Global page "Entitled"** (Apps menu). Lists all mismatches with filters (all / paid, not received / received, not paid), shows monthly revenue not collected, runs a full check, and keeps the activity log of every fix.
 3. **Demo mode**. "Load demo data" fills fictional payments, a catalog and a demo LMS so that every scenario fires. The real engine runs on this data: there are no prepared answers. "Clear data" removes everything.
    **Your own data**. "Import data" takes pasted CSV files: a product catalog, payments, and customers with their access (for example exports from a payment system and a product's admin panel). "Check" lists every bad line with the reason; "Import" replaces that kind of data and the engine runs on it. Each file has a "Use example" button with a second fictional company.
-4. **Who can change what.** Everyone who can open Entitled can see the results. Applying fixes is for Jira administrators. An administrator can switch on "Let support agents apply fixes" on the Entitled page. Loading or resetting data is always for administrators only. The server checks this on every change; hidden buttons are only a convenience.
+4. **Who can change what.** Everyone who can open Entitled can see the results. Applying fixes is for Jira administrators. An administrator can switch on "Let non-admin users apply fixes" on the Entitled page: then every user who can open Entitled can apply fixes (there is no separate list of agents yet). Loading or resetting data is always for administrators only. The server checks this on every change; hidden buttons are only a convenience.
 5. **Rovo agent "Entitled Assistant"**. Ask "What is the access status for this ticket?" or "Which customers have access they did not pay for?". The agent uses the engine's results as its source of truth and never changes access: fixes are made in the panel with a confirmation.
 
 ## Scenarios the engine detects
@@ -101,7 +101,7 @@ Jira ticket / Apps page / Rovo chat
   - A fix runs only with `confirmed: true` from the UI, and only for a mismatch that still exists when the engine runs again on fresh data.
   - Before access is granted, the payment must come from the account's email or from an email a person linked to it.
   - A repeated click or request does not apply the fix twice. Changes take a short storage lock, so two agents fixing different customers at the same moment never overwrite each other.
-  - The person's rights are checked on the server (`src/backend/access.ts`): Jira administrators, or support agents if an administrator allowed it.
+  - The person's rights are checked on the server (`src/backend/access.ts`): Jira administrators, or every user if an administrator allowed non-admin users.
   - Every fix is written to the activity log with the Atlassian account id of the person.
 - **Adapter** (`src/backend/adapter.ts`): the boundary to the customer's own service (grant, revoke, change tier, extend). This build ships a demo LMS. A real LMS or SaaS admin API would be one more adapter.
 - **UI** (`src/frontend/main-ui-kit`): Forge UI Kit, native rendering.

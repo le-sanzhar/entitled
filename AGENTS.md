@@ -28,7 +28,7 @@ Backend code is TypeScript. UI code is JSX for UI Kit.
 - **The engine stays pure.** Anything that needs Forge, storage or the network goes into `src/backend` or `src/index.ts`.
 - **Tests first.** For new logic or a bug fix, write a failing test, then the code. Run `npm test` and `npm run typecheck` before every commit.
 - **Fixes are human decisions.** A change to a customer's access needs `confirmed: true` from the UI. The service checks the user's rights, takes the write lock, runs the engine again on fresh data, and writes the activity log. The Rovo agent only reads and explains.
-- **Rights are checked on the server.** The UI hides or disables buttons, but `EntitledService.authorize` decides. Fixes are for Jira administrators unless an administrator allows support agents. Loading or resetting data is for administrators only.
+- **Rights are checked on the server.** The UI hides or disables buttons, but `EntitledService.authorize` decides. Fixes are for Jira administrators unless an administrator allows non-admin users (all of them; there are no roles yet). Loading or resetting data is for administrators only.
 - **Storage limits.** Forge KVS holds at most 240 KiB per value. Store long lists with `getList`/`setList`, never as one array.
 - **Fictional data only.** No real companies, people, emails or card numbers in code, tests, docs or demo data.
 - **No secrets in the repository.** API keys go into Forge variables: `forge variables set --encrypt NAME value`.

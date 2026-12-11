@@ -35,7 +35,7 @@ export function can(action: Action, role: Role, settings: AccessSettings): boole
 export function denial(action: Action): string {
   switch (action) {
     case 'fix':
-      return 'Only Jira administrators can apply fixes. An administrator can allow support agents on the Entitled page.';
+      return 'Only Jira administrators can apply fixes. An administrator can let non-admin users apply fixes on the Entitled page.';
     case 'manageData':
       return 'Only Jira administrators can load or reset data.';
     case 'settings':

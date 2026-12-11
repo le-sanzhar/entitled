@@ -147,7 +147,7 @@ const App = () => {
       {access?.isAdmin && (
         <Inline space="space.100" alignBlock="center">
           <Toggle id="agents-can-fix" isChecked={access.settings.agentsCanFix} onChange={toggleAgents} isDisabled={Boolean(busy)} />
-          <Text>Let support agents apply fixes (by default only Jira administrators can)</Text>
+          <Text>Let non-admin users apply fixes (by default only Jira administrators can)</Text>
         </Inline>
       )}
 

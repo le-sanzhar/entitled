@@ -34,7 +34,7 @@ In Jira:
 - **A reconciliation engine** in plain TypeScript, without Forge, I/O or AI. For each resource it picks the single payment that gives the highest plan, and takes the end date from that same payment; the latest end date decides only between payments for the same plan. So "Premium until 31 December" and "Basic until 31 March" mean Premium until 31 December, then Basic. A test covers exactly this case.
 - **Fixes.** A fix runs only after a person confirms it. The engine runs again on fresh data first, a repeated click does nothing the second time, and two agents fixing at once can't overwrite each other.
 - **A payment from another email is never fixed automatically.** A person confirms that the payment belongs to the ticket's customer, the link is logged, and only then the usual fix is offered.
-- **Rights.** Only Jira administrators apply fixes, unless they allow support agents. The server checks every change.
+- **Rights.** Only Jira administrators apply fixes, unless they allow non-admin users. The server checks every change.
 - 71 unit tests (Vitest) cover the scenarios, the fix rules, rights, concurrent fixes, storage limits and CSV import.
 
 ## Challenges we ran into
@@ -59,6 +59,7 @@ In Jira:
 
 - Connectors that read payments from Stripe and change access through real admin APIs, so fixes reach the real system.
 - Separate statuses for a mismatch: detected, fix recorded, and resolved only after a fresh check on new data confirms it.
+- Rights by Jira group or project role, for viewing as well as fixing: today every user who can open Entitled sees the results.
 - Scheduled checks and a weekly summary for finance.
 - Real-world validation: running it on a subscription business's own exports to see which mismatches are most common.
 

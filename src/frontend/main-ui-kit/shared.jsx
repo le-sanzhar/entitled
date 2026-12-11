@@ -128,7 +128,7 @@ export function ViewOnlyMessage({ access }) {
   if (!access || access.canFix) return null;
   return (
     <SectionMessage appearance="information" title="View only">
-      <Text>Only Jira administrators can apply fixes. An administrator can allow support agents on the Entitled page.</Text>
+      <Text>Only Jira administrators can apply fixes. An administrator can let non-admin users apply fixes on the Entitled page.</Text>
     </SectionMessage>
   );
 }
