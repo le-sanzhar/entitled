@@ -6,7 +6,7 @@
 
 ## Inspiration
 
-Subscription and course businesses keep three records of the same customer: the payment system, the price list, and the product's admin panel. When they disagree, it shows up in two ways. A customer writes "I paid but I still don't have access", and an agent compares the three records by hand. Or nobody writes anything: a refunded customer keeps Premium, an ended subscription stays active. I wanted one place in Jira that compares the three records and shows both kinds of gap.
+Subscription and course businesses keep three records of the same customer: the payment system, the price list, and the product's admin panel. When they disagree, it shows up in two ways. A customer writes "I paid but I still don't have access", and an agent compares the three records by hand. Or nobody writes anything: a refunded customer keeps Premium, an ended subscription stays active. We wanted one place in Jira that compares the three records and shows both kinds of gap.
 
 ## What it does
 
@@ -28,7 +28,7 @@ In Jira:
 - **Data comes in as CSV.** An administrator pastes three exports: product catalog, payments, customers with their access. Entitled checks every line and reports errors by line number. A demo data set and a second example company are one click away.
 - **A fix changes Entitled's own access records** (the demo course platform, or the imported records) and logs the change. It does not yet change access in a real Stripe account or SaaS admin panel: that needs a connector per system, which is the next step. Until then the panel shows which access to change and why, so the agent can make the change in their own system.
 
-## How I built it
+## How we built it
 
 - **Forge** with UI Kit (issue panel and global page), one resolver, Forge KVS storage, and a `rovo:agent` with two read-only actions.
 - **A reconciliation engine** in plain TypeScript, without Forge, I/O or AI. For each resource it picks the single payment that gives the highest plan, and takes the end date from that same payment; the latest end date decides only between payments for the same plan. So "Premium until 31 December" and "Basic until 31 March" mean Premium until 31 December, then Basic. A test covers exactly this case.
@@ -37,13 +37,13 @@ In Jira:
 - **Rights.** Only Jira administrators apply fixes, unless they allow support agents. The server checks every change.
 - 71 unit tests (Vitest) cover the scenarios, the fix rules, rights, concurrent fixes, storage limits and CSV import.
 
-## Challenges I ran into
+## Challenges we ran into
 
-- Stateful UI Kit components inside table cells broke React's hook order after a fix. I moved to one confirmation dialog per page and kept table cells stateless.
+- Stateful UI Kit components inside table cells broke React's hook order after a fix. We moved to one confirmation dialog per page and kept table cells stateless.
 - Rovo works only on sites where it is enabled, so the agent was tested on a Rovo-enabled developer site.
-- I tried Customer Service Management's Entitlements API from Forge. It works, but its entitlement means "a product a customer gets support for", without plans or end dates, so Entitled keeps its own catalog.
+- We tried Customer Service Management's Entitlements API from Forge. It works, but its entitlement means "a product a customer gets support for", without plans or end dates, so Entitled keeps its own catalog.
 
-## What I learned
+## What we learned
 
 - The rules for "what should this customer have right now" are where the real decisions are: overlapping payments, refunds, grace periods, emails that don't match. Keeping them in one engine without I/O made them easy to test.
 - Forge UI Kit gives native-looking Jira UI quickly, with some rules for state inside tables.
