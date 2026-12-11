@@ -28,7 +28,7 @@ Built for Codegeist 2026, category **Apps for Business Teams** (support and fina
 3. **Demo mode**. "Load demo data" fills fictional payments, a catalog and a demo LMS so that every scenario fires. The real engine runs on this data: there are no prepared answers. "Clear data" removes everything.
    **Your own data**. "Import data" takes pasted CSV files: a product catalog, payments, and customers with their access (for example exports from a payment system and a product's admin panel). "Check" lists every bad line with the reason; "Import" replaces that kind of data and the engine runs on it. Each file has a "Use example" button with a second fictional company.
 4. **Who can change what.** Everyone who can open Entitled can see the results. Applying fixes is for Jira administrators. An administrator can switch on "Let support agents apply fixes" on the Entitled page. Loading or resetting data is always for administrators only. The server checks this on every change; hidden buttons are only a convenience.
-5. **Rovo agent "Entitled Assistant"**. Ask "What is the access status for this ticket?" or "Which customers have access they did not pay for?". The agent answers only from the engine's results and never changes access: fixes are made in the panel with a confirmation.
+5. **Rovo agent "Entitled Assistant"**. Ask "What is the access status for this ticket?" or "Which customers have access they did not pay for?". The agent uses the engine's results as its source of truth and never changes access: fixes are made in the panel with a confirmation.
 
 ## Scenarios the engine detects
 

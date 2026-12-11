@@ -22,7 +22,7 @@ The app does not store tickets, comments or Jira user profiles. It does not send
 
 ## AI
 
-The Rovo agent "Entitled Assistant" reads the same data through two read-only actions to answer questions in Rovo chat. Rovo is provided by Atlassian under Atlassian's terms. The agent cannot change any data.
+The Rovo agent "Entitled Assistant" reads the same data through two read-only actions to answer questions in Rovo chat. Rovo is provided by Atlassian under Atlassian's terms: Rovo chat messages and the agent's answers are processed by Atlassian's AI, which may use third-party model providers as described in the Atlassian Trust Center. Entitled itself makes no requests outside Atlassian. The agent cannot change any data.
 
 ## Deleting data
 
